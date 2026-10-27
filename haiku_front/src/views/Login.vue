@@ -40,15 +40,30 @@ const fieldLabels: Record<string, string> = {
   password: 'パスワード',
 };
 
-const buildErrorMessage = (err: any): string => {
+// axiosのエラーから必要な部分だけを取り出すための最小限の型。
+// (anyを避けつつ、この関数が実際に使っているresponse.status/response.dataだけを表現する)
+interface ApiErrorResponse {
+  status: number;
+  data?: Record<string, unknown>;
+}
+
+interface ApiError {
+  response?: ApiErrorResponse;
+}
+
+const buildErrorMessage = (err: ApiError): string => {
   const response = err?.response;
 
   // サーバーには届いたがバリデーションエラー等が返ってきた場合
-  if (response?.data && typeof response.data === 'object') {
+  // (response.dataをここでローカル変数dataに取り出しておく。response.dataのままだと、
+  //  下のforEachのコールバック関数の中ではTypeScriptがundefinedの可能性を
+  //  再度考慮してしまい、型エラーになるため)
+  const data = response?.data;
+  if (data && typeof data === 'object') {
     const lines: string[] = [];
-    Object.keys(response.data).forEach((key) => {
+    Object.keys(data).forEach((key) => {
       const label = fieldLabels[key] ?? key;
-      const value = response.data[key];
+      const value = data[key];
       const texts = Array.isArray(value) ? value : [value];
       texts.forEach((text) => {
         lines.push(label ? `${label}: ${text}` : String(text));
@@ -103,7 +118,7 @@ export default defineComponent({
       //jwt取得
       store
         .dispatch(ActionTypes.LOGIN, data)
-        .then((resp) => {
+        .then(() => {
           //ユーザのいいね一覧取得
           store.dispatch(ActionTypes.GOOD);
           //ホーム画面へ移動

@@ -116,7 +116,9 @@ export default defineComponent({
     // 編集などで同じカード（同じid）の内容が更新された場合も再計算する
     watch(
       () => (props.haiku as { content?: string }).content,
-      () => nextTick(recalcMainFontSize)
+      () => {
+        nextTick(recalcMainFontSize);
+      }
     );
 
     const mainStyle = computed(() => ({
@@ -171,7 +173,7 @@ export default defineComponent({
           .post('api/goods/', data, {
             headers: headers,
           })
-          .then((resp) => {
+          .then(() => {
             //ユーザのいいね一覧取得
             store.dispatch(ActionTypes.GOOD);
             emit('get-haiku-list');
@@ -184,7 +186,7 @@ export default defineComponent({
           .delete(`api/goods/${getMyGood(state.userId, id)}/`, {
             headers: headers,
           })
-          .then((resp) => {
+          .then(() => {
             //ユーザのいいね一覧取得
             store.dispatch(ActionTypes.GOOD);
             emit('get-haiku-list');
