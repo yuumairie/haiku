@@ -207,9 +207,7 @@ jobs:
 
           jq --arg IMAGE "$IMAGE" '
             .containerDefinitions[0].image = $IMAGE
-            # ↓一時的な診断コマンド(あとで必ずmigrateに戻す)。現在のapi_goodの
-            # カラム構成とdjango_migrationsの記録内容を確認するため。
-            | .containerDefinitions[0].command = ["sh", "-c", "echo ZnJvbSBkamFuZ28uZGIgaW1wb3J0IGNvbm5lY3Rpb24KYyA9IGNvbm5lY3Rpb24uY3Vyc29yKCkKYy5leGVjdXRlKCdTSE9XIFRBQkxFUycpCnByaW50KCdUQUJMRVM6JywgYy5mZXRjaGFsbCgpKQpjLmV4ZWN1dGUoJ0RFU0NSSUJFIGFwaV9nb29kJykKcHJpbnQoJ0FQSV9HT09EX0NPTFVNTlM6JywgYy5mZXRjaGFsbCgpKQpjLmV4ZWN1dGUoJ1NFTEVDVCBhcHAsIG5hbWUgRlJPTSBkamFuZ29fbWlncmF0aW9ucyBPUkRFUiBCWSBpZCcpCnByaW50KCdNSUdSQVRJT05TOicsIGMuZmV0Y2hhbGwoKSkK | base64 -d | python manage.py shell; exit 1"]
+            | .containerDefinitions[0].command = ["python", "manage.py", "migrate", "--noinput"]
             | del(.taskDefinitionArn, .revision, .status, .requiresAttributes, .compatibilities, .registeredAt, .registeredBy)
           ' task-def.json > new-task-def.json
 

@@ -2,22 +2,56 @@
 # マイグレーション側には一度も反映されていなかった。
 # （これが「Table 'haiku.api_haiku' doesn't exist」の原因）
 #
-# 調査の結果、実際のDBでは下記の通りだった:
-#   - api_trivia -> api_haiku のテーブルリネームは既にDB上で完了している
-#     （Djangoのマイグレーションを経由せず行われたため django_migrations には
-#      記録されていない）
-#   - api_haiku の genre / explanation 列も既に削除済み
-#   - api_good の外部キー列は trivia_id のまま（haiku_id に未変更）
-#   - api_genre テーブルはまだ削除されていない
+# 当初はこのマイグレーションの時点での「実際のDBの状態」を決め打ちして
+# SeparateDatabaseAndStateでSQLの要不要を振り分けていたが、ローカル開発DBと
+# 本番RDSとで過去の手動操作の進み具合が逆だった(片方はテーブル名リネーム
+# 済み・FK列名が未対応、もう片方はその逆)ため、どちらか一方の前提で
+# 書くと必ずもう一方で失敗する状態になっていた。
 #
-# また、api_good の unique_set 制約 (user_id, trivia_id) は先頭列がuser_id側の
-# 外部キーを支えるインデックスとしても使われているため、先に制約を消そうとすると
-# MySQLに拒否される。列のリネームだけならMySQLがインデックス定義を自動で
-# 追従させてくれるので、先にリネームしてから、Django側の管理状態
-# （Meta.constraintsの内容）だけを合わせる。
+# そのため、DB操作部分は「今の実際のテーブル/カラムの有無をその場で見て、
+# 必要な分だけSQLを発行する」形(RunPython)にし、環境差を吸収できるように
+# している。Djangoの管理状態(state_operations)側は、最終的にあるべき形
+# （Haikuモデル・genre/explanation無し・Good.haiku・Genre削除済み）に
+# 揃えるだけなので、これまで通り決め打ちでよい。
 
 from django.db import migrations, models
 import django.db.models.deletion
+
+
+def fixup_schema(apps, schema_editor):
+  connection = schema_editor.connection
+
+  with connection.cursor() as cursor:
+    existing_tables = set(connection.introspection.table_names(cursor))
+
+    # 1. api_trivia -> api_haiku のテーブルリネーム(未対応なら実施)
+    if 'api_trivia' in existing_tables and 'api_haiku' not in existing_tables:
+      cursor.execute('RENAME TABLE api_trivia TO api_haiku')
+    existing_tables = set(connection.introspection.table_names(cursor))
+
+    # 2. genre / explanation カラムの削除(存在するなら削除)
+    if 'api_haiku' in existing_tables:
+      haiku_columns = {
+          col.name
+          for col in connection.introspection.get_table_description(cursor, 'api_haiku')
+      }
+      if 'genre' in haiku_columns:
+        cursor.execute('ALTER TABLE api_haiku DROP COLUMN genre')
+      if 'explanation' in haiku_columns:
+        cursor.execute('ALTER TABLE api_haiku DROP COLUMN explanation')
+
+    # 3. api_good.trivia_id -> haiku_id のカラムリネーム(未対応なら実施)
+    if 'api_good' in existing_tables:
+      good_columns = {
+          col.name
+          for col in connection.introspection.get_table_description(cursor, 'api_good')
+      }
+      if 'trivia_id' in good_columns and 'haiku_id' not in good_columns:
+        cursor.execute('ALTER TABLE api_good RENAME COLUMN trivia_id TO haiku_id')
+
+    # 4. api_genre テーブルの削除(存在するなら削除)
+    if 'api_genre' in existing_tables:
+      cursor.execute('DROP TABLE api_genre')
 
 
 class Migration(migrations.Migration):
@@ -27,21 +61,12 @@ class Migration(migrations.Migration):
   ]
 
   operations = [
-    # Trivia -> Haiku （テーブルリネームは既にDB上で完了しているので、
-    # Djangoの管理状態だけ合わせる。SQLは発行しない）
     migrations.SeparateDatabaseAndState(
       state_operations=[
         migrations.RenameModel(
           old_name='Trivia',
           new_name='Haiku',
         ),
-      ],
-      database_operations=[],
-    ),
-    # genre / explanation フィールドも既にDB上で削除済みなので、
-    # こちらも状態だけ合わせる
-    migrations.SeparateDatabaseAndState(
-      state_operations=[
         migrations.RemoveField(
           model_name='haiku',
           name='genre',
@@ -50,30 +75,20 @@ class Migration(migrations.Migration):
           model_name='haiku',
           name='explanation',
         ),
-      ],
-      database_operations=[],
-    ),
-    # Good.trivia -> Good.haiku はまだDB上で未対応なので、実際に列をリネームする
-    # （unique_set制約はMySQLが自動で(user_id, haiku_id)に追従させてくれるので
-    #  ここでは触らない）
-    migrations.RenameField(
-      model_name='good',
-      old_name='trivia',
-      new_name='haiku',
-    ),
-    migrations.AlterField(
-      model_name='good',
-      name='haiku',
-      field=models.ForeignKey(
-        on_delete=django.db.models.deletion.CASCADE,
-        related_name='haiku_relationships',
-        to='api.haiku',
-      ),
-    ),
-    # unique_set制約の対象フィールドが変わったことをDjangoの管理状態にだけ反映する
-    # （実体のインデックスは上のRenameFieldで既に(user_id, haiku_id)に追従済み）
-    migrations.SeparateDatabaseAndState(
-      state_operations=[
+        migrations.RenameField(
+          model_name='good',
+          old_name='trivia',
+          new_name='haiku',
+        ),
+        migrations.AlterField(
+          model_name='good',
+          name='haiku',
+          field=models.ForeignKey(
+            on_delete=django.db.models.deletion.CASCADE,
+            related_name='haiku_relationships',
+            to='api.haiku',
+          ),
+        ),
         migrations.RemoveConstraint(
           model_name='good',
           name='unique_set',
@@ -84,11 +99,12 @@ class Migration(migrations.Migration):
             fields=('user', 'haiku'), name='unique_set'
           ),
         ),
+        migrations.DeleteModel(
+          name='Genre',
+        ),
       ],
-      database_operations=[],
-    ),
-    # api_genreテーブルもまだ実在するので、こちらは実際に削除する
-    migrations.DeleteModel(
-      name='Genre',
+      database_operations=[
+        migrations.RunPython(fixup_schema, migrations.RunPython.noop),
+      ],
     ),
   ]
