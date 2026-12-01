@@ -286,7 +286,13 @@ jobs:
       - env:
           ECR_URL: ${{ needs.resolve-resources.outputs.ecr_thumbnail_url }}
         run: |
-          docker build -t "$ECR_URL:latest" lambda/thumbnail
+          # 最近のDocker(buildx)はデフォルトでprovenance/sbomを含んだ
+          # マニフェストリスト形式でイメージを書き出すが、AWS Lambdaの
+          # コンテナイメージはこの形式を読み込めない(UpdateFunctionCodeが
+          # 「image manifest, config or layer media type ... is not
+          # supported」で失敗する)。単一アーキテクチャの素のマニフェストに
+          # なるよう明示的に無効化する。
+          docker build --provenance=false --sbom=false -t "$ECR_URL:latest" lambda/thumbnail
           docker push "$ECR_URL:latest"
           DIGEST=$(aws ecr describe-images \
             --repository-name "$(echo "$ECR_URL" | cut -d/ -f2)" \
