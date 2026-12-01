@@ -19,7 +19,7 @@
           <img
             class="heart-img"
             :src="require('@/assets/images/good.png')"
-            @click="clickGood(false, haiku.id, haiku.good)"
+            @click="clickGood(false, haiku.id)"
             v-if="isAlreadyGood(haiku.good)"
           />
           <img

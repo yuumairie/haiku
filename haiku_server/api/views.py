@@ -1,19 +1,19 @@
 from django.db.models import Q
 from django.shortcuts import render
 from rest_framework.permissions import (
-  IsAuthenticated,
-  AllowAny,
-  IsAuthenticatedOrReadOnly,
+    IsAuthenticated,
+    AllowAny,
+    IsAuthenticatedOrReadOnly,
 )
 from rest_framework import generics
 from .models import Haiku, Profile, Comment, User, Good, Follow, Kigo
 from rest_framework import viewsets
 from . import serializers
 from .ownpermissions import (
-  ProfilePermission,
-  HaikuPermission,
-  CommentPermission,
-  FollowPermission,
+    ProfilePermission,
+    HaikuPermission,
+    CommentPermission,
+    FollowPermission,
 )
 
 
@@ -111,7 +111,7 @@ class HaikuViewSet(viewsets.ModelViewSet):
     queryset = queryset.order_by('-created_at')
 
     # ?userPost=<ユーザID> で投稿者を絞り込めるようにする
-    user_id = self.request.query_params.get('userPost')
+    user_id = self.request.query_params.get('user_post')
     if user_id:
       queryset = queryset.filter(userPost_id=user_id)
 

@@ -12,7 +12,12 @@
 # それに合わせてVitestも0.34系に下げていたため拡張機能がテストを検出できなかった。
 FROM node:22-bookworm-slim AS node_base
 
-FROM python:3.8-slim
+# python:3.8-slimはVS Codeのデバッガ拡張機能(debugpy)がサポートする最小バージョン
+# (Python 3.9以上)を下回ってしまい、「デバッガー拡張機能でサポートされている
+# Pythonの最小バージョンは3.9です」という警告が出てデバッグ起動できなくなったため、
+# 3.9に引き上げた。Django 3.1系の公式サポート範囲内(3.1.3以降でPython 3.9対応)
+# なので、Djangoを上げずにこの変更だけで収まる想定。
+FROM python:3.9-slim
 
 COPY --from=node_base /usr/local /usr/local
 
