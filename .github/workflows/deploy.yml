@@ -286,7 +286,7 @@ jobs:
       - env:
           ECR_URL: ${{ needs.resolve-resources.outputs.ecr_thumbnail_url }}
         run: |
-          docker build -t "$ECR_URL:latest" infra/modules/lambda_thumbnail/docker
+          docker build -t "$ECR_URL:latest" lambda/thumbnail
           docker push "$ECR_URL:latest"
           DIGEST=$(aws ecr describe-images \
             --repository-name "$(echo "$ECR_URL" | cut -d/ -f2)" \
