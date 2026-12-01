@@ -85,11 +85,27 @@ class HaikuWriteSerializer(serializers.ModelSerializer):
         # 編集時はユーザが画面上で編集できる。
         'kigo': {'required': False, 'allow_null': True, 'allow_blank': True},
         'season': {'required': False, 'allow_null': True, 'allow_blank': True},
-        # 省略時はモデルのdefault(True=公開)が使われる
+        # 省略時はモデルのdefault(True=公開)が使われる…はずだが、下のvalidate()の
+        # コメントの通りフォーム送信時はそうならないため、そちらで明示的に補っている
         'is_public': {'required': False},
     }
 
   def validate(self, data):
+    # 新規作成時にクライアントがis_publicキー自体を送っていない場合、本来は
+    # モデルのdefault(True=公開)が使われてほしい。しかしDRFの仕様上、
+    # multipart/form-data(HTMLのフォーム送信相当。ブラウザからの通常の
+    # fetch/axiosでのPOSTや、Djangoのテストクライアントのデフォルトもこれに
+    # 該当する)の場合、BooleanFieldは「キーが無い」ことを「明示的にFalseが
+    # 送られた」のと区別せず、黙ってis_public=Falseにしてしまう
+    # (HTMLのチェックボックスが未チェック時にキー自体を送らない挙動に
+    # 合わせた仕様で、モデル側のdefaultより優先されてしまう)。
+    # そのため、クライアントが本当にis_publicキーを送ったかどうかを
+    # self.initial_data(受け取った生のデータ)で確認し、新規作成かつ
+    # 未送信の場合だけ明示的にTrueを補う。更新時は何もしない
+    # (is_public未送信なら既存の値をそのまま保持したいため)。
+    if self.instance is None and 'is_public' not in self.initial_data:
+      data['is_public'] = True
+
     # 季語を編集した場合は、その季語が俳句の本文に含まれているか検証する。
     # 季語が空にされた場合は季節も合わせてクリアする。
     if 'kigo' in data or 'content' in data:

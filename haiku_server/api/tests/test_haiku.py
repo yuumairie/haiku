@@ -33,9 +33,10 @@ class TestHaikuList:
     assert '自分だけの非公開句' in contents
 
   def test_other_user_does_not_see_someone_elses_private_haiku(
-    self, auth_client, other_user
+      self, auth_client, other_user
   ):
-    Haiku.objects.create(userPost=other_user, content='他人の非公開句', is_public=False)
+    Haiku.objects.create(userPost=other_user,
+                         content='他人の非公開句', is_public=False)
 
     response = auth_client.get('/api/haikus/')
 
@@ -58,7 +59,7 @@ class TestHaikuList:
     Haiku.objects.create(userPost=a, content='Aさんの句')
     Haiku.objects.create(userPost=b, content='Bさんの句')
 
-    response = api_client.get('/api/haikus/', {'userPost': a.id})
+    response = api_client.get('/api/haikus/', {'user_post': a.id})
 
     contents = [item['content'] for item in response.data]
     assert contents == ['Aさんの句']
@@ -76,10 +77,10 @@ class TestHaikuList:
 
 class TestHaikuRetrieve:
   def test_retrieve_other_users_private_haiku_returns_404(
-    self, auth_client, other_user
+      self, auth_client, other_user
   ):
     haiku = Haiku.objects.create(
-      userPost=other_user, content='見えないはずの句', is_public=False
+        userPost=other_user, content='見えないはずの句', is_public=False
     )
 
     response = auth_client.get(f'/api/haikus/{haiku.id}/')
@@ -115,7 +116,7 @@ class TestHaikuCreate:
 
   def test_create_private_haiku(self, auth_client):
     response = auth_client.post(
-      '/api/haikus/', {'content': '秘密の句', 'is_public': False}
+        '/api/haikus/', {'content': '秘密の句', 'is_public': False}
     )
 
     assert response.status_code == 201
@@ -134,8 +135,8 @@ class TestHaikuCreate:
     # 季語はサーバー側で自動判定するため、辞書に無い季語をクライアントが
     # 送っても無視される(自動判定の結果である None で上書きされる)
     response = auth_client.post(
-      '/api/haikus/',
-      {'content': '月を見ながら歩く句', 'kigo': '月', 'season': '秋'},
+        '/api/haikus/',
+        {'content': '月を見ながら歩く句', 'kigo': '月', 'season': '秋'},
     )
 
     assert response.status_code == 201
@@ -161,7 +162,8 @@ class TestHaikuUpdate:
   def test_update_by_owner_succeeds(self, auth_client, user):
     haiku = Haiku.objects.create(userPost=user, content='元の句')
 
-    response = auth_client.patch(f'/api/haikus/{haiku.id}/', {'content': '直した句'})
+    response = auth_client.patch(
+        f'/api/haikus/{haiku.id}/', {'content': '直した句'})
 
     assert response.status_code == 200
     haiku.refresh_from_db()
@@ -170,7 +172,8 @@ class TestHaikuUpdate:
   def test_update_by_non_owner_is_forbidden(self, auth_client, other_user):
     haiku = Haiku.objects.create(userPost=other_user, content='他人の句')
 
-    response = auth_client.patch(f'/api/haikus/{haiku.id}/', {'content': '書き換え'})
+    response = auth_client.patch(
+        f'/api/haikus/{haiku.id}/', {'content': '書き換え'})
 
     assert response.status_code == 403
     haiku.refresh_from_db()
@@ -180,12 +183,13 @@ class TestHaikuUpdate:
     author = user_factory()
     haiku = Haiku.objects.create(userPost=author, content='句')
 
-    response = api_client.patch(f'/api/haikus/{haiku.id}/', {'content': '書き換え'})
+    response = api_client.patch(
+        f'/api/haikus/{haiku.id}/', {'content': '書き換え'})
 
     assert response.status_code == 401
 
   def test_update_kigo_not_contained_in_content_is_rejected(
-    self, auth_client, user, kigo_sakura
+      self, auth_client, user, kigo_sakura
   ):
     haiku = Haiku.objects.create(userPost=user, content='何もない句')
 
@@ -196,7 +200,7 @@ class TestHaikuUpdate:
 
   def test_clearing_kigo_also_clears_season(self, auth_client, user):
     haiku = Haiku.objects.create(
-      userPost=user, content='桜咲く句', kigo='桜', season='春'
+        userPost=user, content='桜咲く句', kigo='桜', season='春'
     )
 
     response = auth_client.patch(f'/api/haikus/{haiku.id}/', {'kigo': ''})
@@ -207,9 +211,11 @@ class TestHaikuUpdate:
     assert haiku.season is None
 
   def test_toggle_to_private_hides_it_from_others(self, auth_client, user, other_user):
-    haiku = Haiku.objects.create(userPost=user, content='公開していた句', is_public=True)
+    haiku = Haiku.objects.create(
+        userPost=user, content='公開していた句', is_public=True)
 
-    response = auth_client.patch(f'/api/haikus/{haiku.id}/', {'is_public': False})
+    response = auth_client.patch(
+        f'/api/haikus/{haiku.id}/', {'is_public': False})
     assert response.status_code == 200
 
     anonymous_client = APIClient()
