@@ -74,6 +74,15 @@ jobs:
         with:
           role-to-assume: ${{ secrets.AWS_GITHUB_ACTIONS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
+          # configure-aws-credentialsはデフォルトでロールセッションに7個の
+          # タグ(リポジトリ名・ブランチ名など)を付けようとするが、これには
+          # 信頼ポリシー側でsts:TagSessionも別途許可しておく必要がある。
+          # 今の信頼ポリシーはsts:AssumeRoleWithWebIdentityしか許可して
+          # いないため、タグ付け権限が無いとしてsts呼び出し全体が
+          # 「Not authorized to perform sts:AssumeRoleWithWebIdentity」で
+          # 拒否されていた。AWSコンソール側(信頼ポリシー)を変更する代わりに、
+          # ここでセッションタグ付け自体を無効化して回避する。
+          role-skip-session-tagging: true
 
       # Terraformは使わない運用とし、AWSコンソールで手動構築した際の
       # 命名規則(haiku-prod-xxx)とAWS CLIでの検索だけでリソースを特定する。
@@ -138,6 +147,8 @@ jobs:
         with:
           role-to-assume: ${{ secrets.AWS_GITHUB_ACTIONS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
+          # セッションタグ付けを無効化(理由はresolve-resourcesジョブの同じ箇所のコメント参照)
+          role-skip-session-tagging: true
 
       - run: aws s3 sync haiku_front/dist "s3://${{ needs.resolve-resources.outputs.frontend_bucket }}" --delete
 
@@ -158,6 +169,8 @@ jobs:
         with:
           role-to-assume: ${{ secrets.AWS_GITHUB_ACTIONS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
+          # セッションタグ付けを無効化(理由はresolve-resourcesジョブの同じ箇所のコメント参照)
+          role-skip-session-tagging: true
 
       - uses: aws-actions/amazon-ecr-login@v2
 
@@ -179,6 +192,8 @@ jobs:
         with:
           role-to-assume: ${{ secrets.AWS_GITHUB_ACTIONS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
+          # セッションタグ付けを無効化(理由はresolve-resourcesジョブの同じ箇所のコメント参照)
+          role-skip-session-tagging: true
 
       - name: タスク定義を新イメージ+migrateコマンドに書き換えて1回だけ実行
         run: |
@@ -227,6 +242,8 @@ jobs:
         with:
           role-to-assume: ${{ secrets.AWS_GITHUB_ACTIONS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
+          # セッションタグ付けを無効化(理由はresolve-resourcesジョブの同じ箇所のコメント参照)
+          role-skip-session-tagging: true
 
       - name: 新イメージでタスク定義の新リビジョンを登録し、サービスを更新
         run: |
@@ -261,6 +278,8 @@ jobs:
         with:
           role-to-assume: ${{ secrets.AWS_GITHUB_ACTIONS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
+          # セッションタグ付けを無効化(理由はresolve-resourcesジョブの同じ箇所のコメント参照)
+          role-skip-session-tagging: true
 
       - uses: aws-actions/amazon-ecr-login@v2
 
