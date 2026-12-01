@@ -207,7 +207,9 @@ jobs:
 
           jq --arg IMAGE "$IMAGE" '
             .containerDefinitions[0].image = $IMAGE
-            | .containerDefinitions[0].command = ["python", "manage.py", "migrate", "--noinput"]
+            # ↓一時的な診断コマンド(あとで必ずmigrateに戻す)。現在のapi_goodの
+            # カラム構成とdjango_migrationsの記録内容を確認するため。
+            | .containerDefinitions[0].command = ["sh", "-c", "echo ZnJvbSBkamFuZ28uZGIgaW1wb3J0IGNvbm5lY3Rpb24KYyA9IGNvbm5lY3Rpb24uY3Vyc29yKCkKYy5leGVjdXRlKCdTSE9XIFRBQkxFUycpCnByaW50KCdUQUJMRVM6JywgYy5mZXRjaGFsbCgpKQpjLmV4ZWN1dGUoJ0RFU0NSSUJFIGFwaV9nb29kJykKcHJpbnQoJ0FQSV9HT09EX0NPTFVNTlM6JywgYy5mZXRjaGFsbCgpKQpjLmV4ZWN1dGUoJ1NFTEVDVCBhcHAsIG5hbWUgRlJPTSBkamFuZ29fbWlncmF0aW9ucyBPUkRFUiBCWSBpZCcpCnByaW50KCdNSUdSQVRJT05TOicsIGMuZmV0Y2hhbGwoKSkK | base64 -d | python manage.py shell; exit 1"]
             | del(.taskDefinitionArn, .revision, .status, .requiresAttributes, .compatibilities, .registeredAt, .registeredBy)
           ' task-def.json > new-task-def.json
 
@@ -231,6 +233,28 @@ jobs:
 
           if [ "$EXIT_CODE" != "0" ]; then
             echo "migrateタスクが失敗しました (exitCode=$EXIT_CODE)"
+
+            # GitHub Actionsのログだけでは「失敗した」こと以外何も分からず、
+            # 実際のDjangoのエラー内容(なぜmigrateが落ちたか)はコンテナの
+            # 標準出力、つまりCloudWatch Logsの方にしか出ていない。
+            # ここでnew-task-def.json(このジョブで作った実際のタスク定義)
+            # からロググループ名・ストリームprefix・コンテナ名を読み取り、
+            # 該当タスクのログストリームを直接取得してActionsのログに
+            # 出力することで、CloudWatchコンソールを開かなくても原因が
+            # 分かるようにする。
+            LOG_GROUP=$(jq -r '.containerDefinitions[0].logConfiguration.options["awslogs-group"]' new-task-def.json)
+            STREAM_PREFIX=$(jq -r '.containerDefinitions[0].logConfiguration.options["awslogs-stream-prefix"]' new-task-def.json)
+            CONTAINER_NAME=$(jq -r '.containerDefinitions[0].name' new-task-def.json)
+            TASK_ID="${TASK_ARN##*/}"
+            LOG_STREAM="${STREAM_PREFIX}/${CONTAINER_NAME}/${TASK_ID}"
+
+            echo "--- migrateタスクのログ (${LOG_GROUP} / ${LOG_STREAM}) ---"
+            aws logs get-log-events \
+              --log-group-name "$LOG_GROUP" \
+              --log-stream-name "$LOG_STREAM" \
+              --query 'events[*].message' --output text || \
+              echo "(ログの取得に失敗しました。AWSコンソールのCloudWatch Logsから直接確認してください)"
+
             exit 1
           fi
 
