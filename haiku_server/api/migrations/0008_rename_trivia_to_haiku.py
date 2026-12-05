@@ -29,14 +29,33 @@ def fixup_schema(apps, schema_editor):
       cursor.execute('RENAME TABLE api_trivia TO api_haiku')
     existing_tables = set(connection.introspection.table_names(cursor))
 
-    # 2. genre / explanation カラムの削除(存在するなら削除)
+    # 2. genre_id / explanation カラムの削除(存在するなら削除)
+    # genreフィールドはForeignKeyなので実際のカラム名は 'genre' ではなく
+    # Django標準の 'genre_id'。ここを 'genre' のまま判定していたため、
+    # 本番DBに残っていたgenre_idカラム(と、それを参照する外部キー制約)が
+    # 一度も削除されず、後段のDROP TABLE api_genreが外部キー制約違反で
+    # 失敗していた。カラムを消す前に、そのカラムに張られている外部キー
+    # 制約をinformation_schemaから調べて先に外す必要がある。
     if 'api_haiku' in existing_tables:
       haiku_columns = {
           col.name
           for col in connection.introspection.get_table_description(cursor, 'api_haiku')
       }
-      if 'genre' in haiku_columns:
-        cursor.execute('ALTER TABLE api_haiku DROP COLUMN genre')
+      if 'genre_id' in haiku_columns:
+        cursor.execute(
+            """
+            SELECT CONSTRAINT_NAME
+            FROM information_schema.KEY_COLUMN_USAGE
+            WHERE TABLE_SCHEMA = DATABASE()
+              AND TABLE_NAME = 'api_haiku'
+              AND COLUMN_NAME = 'genre_id'
+              AND REFERENCED_TABLE_NAME IS NOT NULL
+            """
+        )
+        fk_names = [row[0] for row in cursor.fetchall()]
+        for fk_name in fk_names:
+          cursor.execute(f'ALTER TABLE api_haiku DROP FOREIGN KEY `{fk_name}`')
+        cursor.execute('ALTER TABLE api_haiku DROP COLUMN genre_id')
       if 'explanation' in haiku_columns:
         cursor.execute('ALTER TABLE api_haiku DROP COLUMN explanation')
 
