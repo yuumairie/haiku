@@ -186,3 +186,12 @@ if AWS_STORAGE_BUCKET_NAME:
   AWS_S3_FILE_OVERWRITE = False
   AWS_DEFAULT_ACL = None
   AWS_QUERYSTRING_AUTH = False
+
+  # S3バケットは「パブリックアクセスをすべてブロック」の設定で、CloudFrontの
+  # OAC(オリジンアクセスコントロール)経由でのみ読み取りを許可している。
+  # AWS_S3_CUSTOM_DOMAINを設定しないと、django-storagesはデフォルトで
+  # バケット自体のドメイン(https://<bucket>.s3.amazonaws.com/...)でURLを
+  # 生成してしまい、直接アクセスになって403 Forbiddenになる。
+  # CloudFrontのドメイン経由のURL(https://xxxx.cloudfront.net/media/...)に
+  # なるよう、CloudFrontのドメイン名をこの環境変数で渡す。
+  AWS_S3_CUSTOM_DOMAIN = os.environ.get('AWS_S3_CUSTOM_DOMAIN')
