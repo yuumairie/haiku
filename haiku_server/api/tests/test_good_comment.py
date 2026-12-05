@@ -1,5 +1,4 @@
 import pytest
-from django.db import IntegrityError
 
 from api.models import Comment, Good, Haiku
 
@@ -24,16 +23,22 @@ class TestGoodViewSet:
     assert response.status_code == 201
     assert Good.objects.filter(user=user, haiku=haiku).exists()
 
-  def test_duplicate_good_raises_integrity_error(self, auth_client, user, user_factory):
-    # 現状のGoodSerializer/GoodViewSetには一意制約違反に対するアプリ側の
-    # バリデーションが無く、DB(UniqueConstraint)由来のIntegrityErrorがそのまま
-    # 発生する(綺麗な400を返すには別途バリデーションの追加が必要)。
+  def test_duplicate_good_rejected_with_validation_error(
+    self, auth_client, user, user_factory
+  ):
+    # DRF 3.18時点のModelSerializerは、モデルのMeta.constraints に書かれた
+    # UniqueConstraint(Goodモデルのuser+haikuの組に対するunique_set)を自動検出し、
+    # UniqueTogetherValidator相当のバリデータを生成するようになっている。
+    # そのため、重複登録はDBのIntegrityErrorが発生する前に、シリアライザの
+    # バリデーションの時点で400として弾かれる(以前のDRF 3.12.1ではこの
+    # 自動検出が働かず、DBのIntegrityErrorがそのまま漏れていた)。
     author = user_factory()
     haiku = Haiku.objects.create(userPost=author, content='句')
     Good.objects.create(user=user, haiku=haiku)
 
-    with pytest.raises(IntegrityError):
-      auth_client.post('/api/goods/', {'haiku': haiku.id, 'user': user.id})
+    response = auth_client.post('/api/goods/', {'haiku': haiku.id, 'user': user.id})
+
+    assert response.status_code == 400
 
   def test_list_hides_good_on_someone_elses_private_haiku(
     self, auth_client, user_factory

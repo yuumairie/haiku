@@ -1,9 +1,9 @@
 # 本番用（ECS Fargate向け）。開発用Dockerfileと異なり、バックエンドのみを
 # 含む最小限のイメージにする。フロントエンドは別途ビルドしてS3+CloudFrontに
 # 配置する（.github/workflows/deploy.yml 参照）。
-# python:3.8-slimは2024年10月にセキュリティサポートが終了（EOL）しているため、
-# devコンテナ側（Dockerfile）で3.9に上げたのに合わせてこちらも3.9に統一した。
-FROM python:3.9-slim
+# Django 5.2(LTS)がPython 3.10以上を要求するため、devコンテナ側（Dockerfile）の
+# 3.12への引き上げに合わせてこちらも3.12に統一した。
+FROM python:3.12-slim
 
 WORKDIR /app
 

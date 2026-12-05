@@ -12,12 +12,11 @@
 # それに合わせてVitestも0.34系に下げていたため拡張機能がテストを検出できなかった。
 FROM node:22-bookworm-slim AS node_base
 
-# python:3.8-slimはVS Codeのデバッガ拡張機能(debugpy)がサポートする最小バージョン
-# (Python 3.9以上)を下回ってしまい、「デバッガー拡張機能でサポートされている
-# Pythonの最小バージョンは3.9です」という警告が出てデバッグ起動できなくなったため、
-# 3.9に引き上げた。Django 3.1系の公式サポート範囲内(3.1.3以降でPython 3.9対応)
-# なので、Djangoを上げずにこの変更だけで収まる想定。
-FROM python:3.9-slim
+# Django 5.2(LTS)がPython 3.10以上を要求するため3.12に引き上げた
+# (3.9はすでに2025年10月にEOL済みで、VS Codeのデバッガ拡張機能(debugpy)が
+# 必要とする最小バージョン3.9も当然満たす)。3.12はDjango 5.2が公式サポートする
+# Pythonバージョン(3.10〜3.14)の範囲内で、かつ現時点で広く使われている安定版。
+FROM python:3.12-slim
 
 COPY --from=node_base /usr/local /usr/local
 

@@ -1,16 +1,17 @@
 # Lint/format-only tools, not needed to run the app. Install with:
 #   pip install -r requirements.txt -r requirements-dev.txt
-astroid==2.4.2
+#
+# pylintとその周辺パッケージ(astroid等)はバージョン間の依存関係が密結合で、
+# 手動で個別のバージョンを決め打ちすると壊れやすいため、ここではpylint本体の
+# 下限(pip-auditで検出されたGHSA-22qq-2fwx-7p67の修正バージョン)だけ指定し、
+# 残りはpipに解決させる。`pip install -U pylint pylint-django` を実行した後、
+# `pip freeze`で実際に入ったバージョンを確認してください。
+pylint>=4.0.9
+pylint-django
 autopep8==2.0.4
 isort==5.4.2
-lazy-object-proxy==1.4.3
-mccabe==0.6.1
-pylint==2.6.0
-pylint-django==2.3.0
-pylint-plugin-utils==0.6
-toml==0.10.1
-wrapt==1.12.1
 
 # pytest / pytest-django: バックエンドのテスト実行用。
-pytest==7.4.4
-pytest-django==4.5.2
+# pytestはpip-auditで検出された脆弱性(PYSEC-2026-1845)の修正バージョン以上に。
+pytest>=9.0.3
+pytest-django>=4.9

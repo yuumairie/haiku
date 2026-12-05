@@ -3,6 +3,12 @@
 # 本番(ECS Fargate)でのみ必要な追加パッケージ。
 # whitenoiseはsettings.py側で常にimportされるため、共通のrequirements.txtに
 # 移動済み(ここには置かない)。
-gunicorn==21.2.0
-django-storages==1.12.3
-boto3==1.34.162
+#
+# gunicorn: 21.x系にリクエストスマグリング関連の既知脆弱性があったため22系以上に。
+# django-storages: 1.12.3はDjango 5.2のSTORAGES設定に未対応の可能性が高いため、
+#   STORAGES対応済みの1.14系以上に。
+# いずれも正確な最新バージョンはこのセッションからは確認できないため、
+# `pip install -U` 後に`pip freeze`で確定してください。
+gunicorn>=23.0
+django-storages>=1.14
+boto3>=1.34

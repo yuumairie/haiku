@@ -67,15 +67,18 @@ MIDDLEWARE = [
   'corsheaders.middleware.CorsMiddleware',
 ]
 
-# CORS_ORIGIN_WHITELIST = [
+# CORS_ALLOWED_ORIGINS = [
 #     'http://10.84.36.83:8080',
 #     'http://10.84.37.15:8080',
 #     'http://192.168.3.12:8080',
 # ]
 # Defaults to allowing all origins for local dev convenience. Set
-# DJANGO_CORS_ALLOW_ALL=False (and configure CORS_ORIGIN_WHITELIST above)
+# DJANGO_CORS_ALLOW_ALL=False (and configure CORS_ALLOWED_ORIGINS above)
 # for anything closer to production.
-CORS_ORIGIN_ALLOW_ALL = os.environ.get('DJANGO_CORS_ALLOW_ALL', 'True') == 'True'
+# (django-cors-headers 4.x系で設定名がCORS_ORIGIN_ALLOW_ALL/CORS_ORIGIN_WHITELIST
+#  からCORS_ALLOW_ALL_ORIGINS/CORS_ALLOWED_ORIGINSに変更され、旧名は廃止された
+#  ため追従)
+CORS_ALLOW_ALL_ORIGINS = os.environ.get('DJANGO_CORS_ALLOW_ALL', 'True') == 'True'
 
 ROOT_URLCONF = 'drfapi.urls'
 
@@ -158,18 +161,37 @@ TIME_ZONE = 'Asia/Tokyo'
 
 USE_I18N = True
 
-USE_L10N = True
+# USE_L10N: Django 4.0で非推奨化され、5.0で設定自体が廃止された
+# (ローカライズは常に有効な挙動に統一された)ため削除。
 
 USE_TZ = True
 
 AUTH_USER_MODEL = 'api.User'
+
+# Django 3.2以降、DEFAULT_AUTO_FIELDを明示しないとシステムチェックで警告が出る。
+# このプロジェクトの既存マイグレーションは暗黙のデフォルトだったAutoFieldを
+# 前提にしているため、Django 3.2以降のデフォルトであるBigAutoFieldに変えると
+# 新たなマイグレーションが必要になってしまう。それを避けるため、明示的に
+# 従来通りのAutoFieldを指定する。
+DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'
 
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/3.1/howto/static-files/
 
 STATIC_URL = '/static/'
 STATIC_ROOT = Path.joinpath(BASE_DIR, 'staticfiles')
-STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+# Django 4.2で導入されたSTORAGES設定(STATICFILES_STORAGE/DEFAULT_FILE_STORAGEは
+# 非推奨)。staticfilesのバックエンドはここで指定し、defaultのバックエンドは
+# メディアファイル用で、下のAWS_STORAGE_BUCKET_NAME設定ブロックで
+# S3Boto3Storageに差し替える(未設定時はDjango標準のFileSystemStorageのまま)。
+STORAGES = {
+  'default': {
+    'BACKEND': 'django.core.files.storage.FileSystemStorage',
+  },
+  'staticfiles': {
+    'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+  },
+}
 
 MEDIA_ROOT = Path.joinpath(BASE_DIR, 'media')
 MEDIA_URL = '/media/'
@@ -182,7 +204,7 @@ AWS_STORAGE_BUCKET_NAME = os.environ.get('AWS_STORAGE_BUCKET_NAME')
 AWS_S3_REGION_NAME = os.environ.get('AWS_S3_REGION_NAME', 'ap-northeast-1')
 
 if AWS_STORAGE_BUCKET_NAME:
-  DEFAULT_FILE_STORAGE = 'storages.backends.s3boto3.S3Boto3Storage'
+  STORAGES['default']['BACKEND'] = 'storages.backends.s3boto3.S3Boto3Storage'
   AWS_S3_FILE_OVERWRITE = False
   AWS_DEFAULT_ACL = None
   AWS_QUERYSTRING_AUTH = False

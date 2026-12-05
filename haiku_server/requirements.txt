@@ -1,29 +1,37 @@
-asgiref==3.2.10
-certifi==2020.6.20
-cffi==1.14.3
-chardet==3.0.4
-cryptography==3.2.1
-defusedxml==0.7.0rc1
-Django==3.1.2
-django-cors-headers==3.5.0
-django-filter==2.4.0
+# 2026年12月、Django 3.1系(サポート終了済み)から5.2 LTS系への移行に伴い、
+# 依存パッケージを一括更新。Django/DRF/simplejwt/djoser/PyJWT/cryptography/
+# Pillow/PyMySQL/urllib3/idna/certifi/Jinja2/sqlparseは、実際にpip-audit/
+# npm auditで検出した既知脆弱性の修正バージョン(Fix Versions)を根拠に
+# バージョンを決めている。それ以外(asgiref等、下限指定のみのもの)は、
+# Django 5.2との互換に必要な最低バージョンの見積もりなので、実際に
+# `pip install -U -r requirements.txt` した結果を`pip freeze`で確認し、
+# 必要なら厳密な==指定に直してください(このセッションのサンドボックスからは
+# PyPIに接続できず、実機でのインストール確認ができていません)。
+asgiref>=3.8.1,<4
+certifi==2026.10.18
+cffi>=1.17
+chardet>=5.2
+cryptography==49.0.0
+defusedxml==0.7.1
+Django==5.2.17
+django-cors-headers>=4.4
+django-filter>=24.2
 django-templated-mail==1.1.1
-djangorestframework==3.12.1
-djangorestframework-simplejwt==4.6.0
-djoser==2.1.0
-idna==2.10
-Jinja2==2.11.2
-MarkupSafe==1.1.1
-Pillow==8.0.1
-pycparser==2.20
-PyJWT==1.7.1
-PyMySQL==1.0.0
-pytz==2020.1
-requests==2.24.0
-six==1.15.0
-sqlparse==0.3.1
-urllib3==1.25.11
+djangorestframework==3.18.2
+djangorestframework-simplejwt==5.5.1
+djoser==2.3.0
+idna==3.15
+Jinja2==3.1.6
+MarkupSafe>=2.1
+Pillow==13.0.0
+pycparser>=2.22
+PyJWT==2.14.0
+PyMySQL==1.1.1
+requests==2.32.5
+six==1.16.0
+sqlparse==0.6.0
+urllib3==2.8.0
 
 # settings.pyのMIDDLEWARE(WhiteNoiseMiddleware)がDEBUGの値に関わらず常に
 # importされるため、本番専用のrequirements-prod.txtではなくこちらに置く。
-whitenoise==6.6.0
+whitenoise>=6.6

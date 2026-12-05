@@ -23,18 +23,16 @@ jobs:
   # ここが失敗すると、後続のresolve-resources以降(=実際のデプロイ作業)は
   # 一切実行されない(needs: test で直列につないでいるため)。
   test:
-    # ubuntu-latestは2026年10月にUbuntu 26.04へ移行し、actions/setup-pythonの
-    # キャッシュからPython 3.8(2024年10月EOL)やPython 3.9(2025年10月EOL)が
-    # 外れてしまった(新しいイメージには古いEOL済みPythonを積まない方針のため)。
-    # 本番のDockerfile/Dockerfile.prodは3.9を使っているので、CI側のPythonも
-    # 3.9のまま揃えたいため、3.9がキャッシュされているubuntu-24.04に固定する。
+    # Django 5.2(LTS)への移行に伴い、本番のDockerfile/Dockerfile.prodを3.12に
+    # 上げたので、CI側のPythonも3.12に揃える。3.12はubuntu-24.04でも
+    # actions/setup-pythonのキャッシュに含まれているため、runs-onはそのまま。
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.9"
+          python-version: "3.12"
 
       - name: バックエンドの依存パッケージをインストール
         run: pip install -r haiku_server/requirements.txt -r haiku_server/requirements-dev.txt
