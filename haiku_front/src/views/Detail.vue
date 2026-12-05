@@ -133,7 +133,7 @@ export default defineComponent({
           return;
         }
         axios
-          .delete(`api/follows/${follow.id}/`, { headers: headers })
+          .delete(`/api/follows/${follow.id}/`, { headers: headers })
           .then(() => {
             store.dispatch(ActionTypes.FOLLOW_LIST);
           })
@@ -142,7 +142,7 @@ export default defineComponent({
           });
       } else {
         axios
-          .post('api/follows/', { following: targetId }, { headers: headers })
+          .post('/api/follows/', { following: targetId }, { headers: headers })
           .then(() => {
             store.dispatch(ActionTypes.FOLLOW_LIST);
           })
@@ -154,7 +154,7 @@ export default defineComponent({
     //コメント一覧を取得する
     const getComments = (): void => {
       axios
-        .get('api/comments/', {
+        .get('/api/comments/', {
           params: { post: router.currentRoute.value.params.id },
         })
         .then((req) => {
@@ -167,7 +167,7 @@ export default defineComponent({
 
     onMounted(() => {
       axios
-        .get(`api/haikus/${router.currentRoute.value.params.id}/`)
+        .get(`/api/haikus/${router.currentRoute.value.params.id}/`)
         .then((req) => {
           state.haiku = req.data;
         })
@@ -206,7 +206,7 @@ export default defineComponent({
         Authorization: `JWT ${jwt.value}`,
       };
       axios
-        .delete(`api/haikus/${router.currentRoute.value.params.id}/`, {
+        .delete(`/api/haikus/${router.currentRoute.value.params.id}/`, {
           headers: headers,
         })
         .then(() => {

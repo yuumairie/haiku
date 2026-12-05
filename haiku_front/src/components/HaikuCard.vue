@@ -170,7 +170,7 @@ export default defineComponent({
       };
       if (isGood) {
         axios
-          .post('api/goods/', data, {
+          .post('/api/goods/', data, {
             headers: headers,
           })
           .then(() => {
@@ -183,7 +183,7 @@ export default defineComponent({
           });
       } else {
         axios
-          .delete(`api/goods/${getMyGood(state.userId, id)}/`, {
+          .delete(`/api/goods/${getMyGood(state.userId, id)}/`, {
             headers: headers,
           })
           .then(() => {

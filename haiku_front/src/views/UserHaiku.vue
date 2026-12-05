@@ -118,7 +118,7 @@ export default defineComponent({
       };
       if (state.isFollowing) {
         axios
-          .delete(`api/follows/${state.followId}/`, { headers: headers })
+          .delete(`/api/follows/${state.followId}/`, { headers: headers })
           .then(() => {
             state.isFollowing = false;
             state.followId = 0;
@@ -130,7 +130,7 @@ export default defineComponent({
           });
       } else {
         axios
-          .post('api/follows/', { following: targetUserId }, { headers: headers })
+          .post('/api/follows/', { following: targetUserId }, { headers: headers })
           .then((req) => {
             state.isFollowing = true;
             state.followId = req.data.id;

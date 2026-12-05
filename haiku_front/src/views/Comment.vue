@@ -71,7 +71,7 @@ export default defineComponent({
         Authorization: `JWT ${jwt.value}`,
       };
       axios
-        .post('api/comments/', data, { headers: headers })
+        .post('/api/comments/', data, { headers: headers })
         .then(() => {
           router.push({
             path: `/detail/${haikuId}`,

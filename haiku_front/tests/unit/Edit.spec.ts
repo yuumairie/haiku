@@ -47,7 +47,7 @@ describe('Edit.vue', () => {
     const wrapper = mount(Edit);
     await flushPromises();
 
-    expect(mockedAxios.get).toHaveBeenCalledWith('api/haikus/7/');
+    expect(mockedAxios.get).toHaveBeenCalledWith('/api/haikus/7/');
     expect((wrapper.find('textarea').element as HTMLTextAreaElement).value).toBe('元の句');
     expect((wrapper.find('#kigo').element as HTMLInputElement).value).toBe('桜');
     expect((wrapper.find('.visibility-checkbox').element as HTMLInputElement).checked).toBe(true);
@@ -67,7 +67,7 @@ describe('Edit.vue', () => {
     await flushPromises();
 
     expect(mockedAxios.patch).toHaveBeenCalledWith(
-      'api/haikus/7/',
+      '/api/haikus/7/',
       expect.objectContaining({ content: '直した句', isPublic: true }),
       expect.anything(),
     );

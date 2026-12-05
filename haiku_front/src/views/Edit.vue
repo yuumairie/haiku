@@ -174,7 +174,7 @@ export default defineComponent({
 
     onMounted(() => {
       axios
-        .get(`api/haikus/${router.currentRoute.value.params.id}/`)
+        .get(`/api/haikus/${router.currentRoute.value.params.id}/`)
         .then((req) => {
           state.haikuContent = limitContent(req.data.content);
           state.kigo = req.data.kigo || '';
@@ -212,7 +212,7 @@ export default defineComponent({
       };
 
       axios
-        .patch(`api/haikus/${router.currentRoute.value.params.id}/`, data, {
+        .patch(`/api/haikus/${router.currentRoute.value.params.id}/`, data, {
           headers: headers,
         })
         .then(() => {
