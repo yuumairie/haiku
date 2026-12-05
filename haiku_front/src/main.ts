@@ -5,7 +5,18 @@ import { store, MutationTypes, ActionTypes } from './store';
 import axios from 'axios';
 import { toCamelCase, toSnakeCase } from './utils/caseConverter';
 
-axios.defaults.baseURL = process.env.VUE_APP_API_BASE_URL || 'http://localhost:8000';
+// 本番ビルドではdeploy.ymlでVUE_APP_API_BASE_URLを空文字列("")に設定し、
+// axiosのbaseURLを空にすることで、API呼び出しを常に「今表示しているページと
+// 同じオリジン(CloudFrontのドメイン)」への相対パスにしている
+// (CloudFront側で/api/*等をALBへ転送する構成のため)。
+// ところが`||`は空文字列も偽として扱ってしまうため、本番ビルドでもここが
+// 意図せずhttp://localhost:8000にフォールバックしてしまい、登録画面などで
+// 本番サイト(https://xxxx.cloudfront.net)からlocalhost:8000へのクロスオリジン
+// リクエストになってCORSエラーになっていた。
+// 「環境変数が未設定(undefined)」の場合だけフォールバックするように変更する。
+axios.defaults.baseURL = process.env.VUE_APP_API_BASE_URL !== undefined
+  ? process.env.VUE_APP_API_BASE_URL
+  : 'http://localhost:8000';
 
 // フロント側はcamelCaseに統一する。バックエンド(snake_case)との変換は
 // ここで一括して行うので、各画面のコードではsnake_caseを書かなくてよい。
