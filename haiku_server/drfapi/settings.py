@@ -195,3 +195,11 @@ if AWS_STORAGE_BUCKET_NAME:
   # CloudFrontのドメイン経由のURL(https://xxxx.cloudfront.net/media/...)に
   # なるよう、CloudFrontのドメイン名をこの環境変数で渡す。
   AWS_S3_CUSTOM_DOMAIN = os.environ.get('AWS_S3_CUSTOM_DOMAIN')
+
+  # upload_avatar_path()等のupload_toは'avatars/...'のようにmediaプレフィックス
+  # を含まないキーを返す。CloudFront側は/media/*というパスパターンでこのS3
+  # オリジンに転送する構成(オリジンパスの書き換えは行っていない)なので、S3上の
+  # 実際のキーも'media/avatars/...'のように先頭にmediaを付けておく必要がある。
+  # AWS_LOCATIONを設定すると、保存先のキーと、URL生成の両方に自動でこの
+  # プレフィックスが付与される(ローカル開発時のMEDIA_URL='/media/'と揃える)。
+  AWS_LOCATION = 'media'
