@@ -23,11 +23,29 @@ class TestProfileViewSet:
     Profile.objects.create(userProfile=a, nickName='Aのニックネーム')
     Profile.objects.create(userProfile=b, nickName='Bのニックネーム')
 
-    response = api_client.get('/api/profiles/', {'userProfile': a.id})
+    # フロント(main.tsのaxiosインターセプタ)はリクエストパラメータを
+    # snake_caseへ変換してから送るため、実際に飛んでくるのは
+    # user_profile。ここをuserProfile(camelCase)のままテストしていると、
+    # ビューの絞り込みがこっそり効いていない状態でもテストが通ってしまう
+    # (実際に本番で起きていた不具合はこれが原因だった)。
+    response = api_client.get('/api/profiles/', {'user_profile': a.id})
 
     assert response.status_code == 200
     assert len(response.data) == 1
     assert response.data[0]['nickName'] == 'Aのニックネーム'
+
+  def test_list_ignores_camel_case_param_name(self, api_client, user_factory):
+    # user_profileではなくuserProfile(camelCase)で送られた場合は、
+    # 絞り込まれず全件が返ることを明示しておく回帰テスト。
+    a = user_factory()
+    b = user_factory()
+    Profile.objects.create(userProfile=a, nickName='Aのニックネーム')
+    Profile.objects.create(userProfile=b, nickName='Bのニックネーム')
+
+    response = api_client.get('/api/profiles/', {'userProfile': a.id})
+
+    assert response.status_code == 200
+    assert len(response.data) == 2
 
   def test_update_by_non_owner_is_forbidden(self, auth_client, other_user):
     profile = Profile.objects.create(userProfile=other_user, nickName='他人の名前')

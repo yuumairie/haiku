@@ -1,7 +1,7 @@
 import { createApp } from 'vue';
 import App from './App.vue';
 import { router } from './router';
-import { store, MutationTypes, ActionTypes } from './store';
+import { store, ActionTypes } from './store';
 import axios from 'axios';
 import { toCamelCase, toSnakeCase } from './utils/caseConverter';
 
@@ -44,11 +44,12 @@ axios.interceptors.response.use(
   }
 );
 
-// リロード時にlocalStorageへ保存済みのJWTがあればログイン状態を復元する
-// （LOGINミューテーションがプロフィール取得も行い、トークンが無効なら
-//  自動的にログアウト状態に戻す）
+// リロード時にlocalStorageへ保存済みのJWTがあればログイン状態を復元する。
+// jwt自体はstore初期化時にすでにlocalStorageから読み込み済みなので、ここでは
+// FETCH_SESSIONでユーザID・フォロー一覧を取得するだけでよい
+// （トークンが無効なら自動的にログアウト状態に戻る）。
 if (store.state.jwt) {
-  store.commit(MutationTypes.LOGIN, store.state.jwt);
+  store.dispatch(ActionTypes.FETCH_SESSION);
   store.dispatch(ActionTypes.GOOD);
 }
 

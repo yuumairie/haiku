@@ -32,8 +32,15 @@ class ProfileViewSet(viewsets.ModelViewSet):
   def get_queryset(self):
     queryset = Profile.objects.all()
 
-    # ?userProfile=<ユーザID> で本人のプロフィールを絞り込めるようにする
-    user_id = self.request.query_params.get('userProfile')
+    # フロント(main.tsのaxiosインターセプタ)がリクエストパラメータを
+    # 自動的にsnake_caseへ変換して送っている(他のViewSetのuser_post・
+    # follower・following等と同様)ため、ここもuser_profileで受け取る
+    # 必要がある。ここをuserProfile(camelCase)のままにしていたため、
+    # 実際に送られてくるuser_profileと一致せず絞り込みが一切効かず、
+    # 常に全ユーザのプロフィール一覧がそのまま返っていた(=プロフィール
+    # 画面で、絞り込まれず先頭に来た別人のプロフィール画像が表示されて
+    # いた)。
+    user_id = self.request.query_params.get('user_profile')
     if user_id:
       queryset = queryset.filter(userProfile_id=user_id)
 

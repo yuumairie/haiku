@@ -32,7 +32,7 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, onMounted, reactive, computed } from 'vue';
+import { defineComponent, reactive, computed, watch } from 'vue';
 import axios from 'axios';
 import HaikuCard from '../components/HaikuCard.vue';
 import { ActionTypes, useStore } from '../store';
@@ -47,7 +47,13 @@ export default defineComponent({
   setup() {
     const store = useStore();
     const router = useRouter();
-    const targetUserId = router.currentRoute.value.params.id;
+    // ルート(/user/:id)のidをcomputedで参照する。Vue Routerは同じ
+    // コンポーネントで:idだけが変わる遷移だとインスタンスを使い回す
+    // (=setup()が再実行されない)ため、ここをただのconstにしていると値が
+    // 最初に表示したユーザのIDのまま固まり、「別のユーザのプロフィールに
+    // 遷移したのに前のユーザの情報(アバター画像など)が表示されたままになる」
+    // 不具合の原因になっていた。
+    const targetUserId = computed(() => router.currentRoute.value.params.id);
 
     const state = reactive({
       haikuList: [] as HaikuModel[],
@@ -63,7 +69,7 @@ export default defineComponent({
     //自分自身のページを見ている場合は「ゆかし」ボタンを出さない
     const isNotLoginUser = computed<boolean>(() => {
       if (jwt.value) {
-        return String(store.getters.getUserId) !== String(targetUserId);
+        return String(store.getters.getUserId) !== String(targetUserId.value);
       }
       return false;
     });
@@ -78,7 +84,7 @@ export default defineComponent({
 
     const getHaikuList = (): void => {
       axios
-        .get('/api/haikus/', { params: { userPost: targetUserId } })
+        .get('/api/haikus/', { params: { userPost: targetUserId.value } })
         .then((req) => {
           state.haikuList = req.data;
         })
@@ -90,7 +96,7 @@ export default defineComponent({
     //フォロワー数と、自分がすでにフォローしているかどうかを取得する
     const getFollowState = (): void => {
       axios
-        .get('/api/follows/', { params: { following: targetUserId } })
+        .get('/api/follows/', { params: { following: targetUserId.value } })
         .then((req) => {
           state.followerCount = req.data.length;
           if (jwt.value) {
@@ -130,7 +136,7 @@ export default defineComponent({
           });
       } else {
         axios
-          .post('/api/follows/', { following: targetUserId }, { headers: headers })
+          .post('/api/follows/', { following: targetUserId.value }, { headers: headers })
           .then((req) => {
             state.isFollowing = true;
             state.followId = req.data.id;
@@ -143,10 +149,18 @@ export default defineComponent({
       }
     };
 
-    onMounted(() => {
-      getHaikuList();
-      getFollowState();
-    });
+    // targetUserIdの変化(=別ユーザーのプロフィールへ遷移した)を検知して
+    // 再取得する。immediate: trueにより初回表示時にも実行されるため、
+    // onMountedは使わない(上の不具合の根本原因が「idが変わってもこの処理が
+    // 再実行されないこと」だったため)。
+    watch(
+      targetUserId,
+      () => {
+        getHaikuList();
+        getFollowState();
+      },
+      { immediate: true }
+    );
 
     //戻る（遷移元の画面に戻る。無ければ検索画面に戻る）
     const goBack = () => {

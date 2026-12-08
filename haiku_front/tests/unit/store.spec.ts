@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import axios from 'axios';
-import { MutationTypes, store } from '@/store';
+import { ActionTypes, MutationTypes, store } from '@/store';
 
 // store/index.tsはモジュールレベルでシングルトンのstoreを作っているため、
 // このファイル内の各テストの前にLOGOUTでリセットして影響を残さないようにする。
@@ -21,8 +21,6 @@ const mockedAxios = axios as unknown as {
   get: ReturnType<typeof vi.fn>;
   post: ReturnType<typeof vi.fn>;
 };
-
-const flushPromises = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('store mutations', () => {
   beforeEach(() => {
@@ -65,7 +63,13 @@ describe('store mutations', () => {
     expect(store.getters.getHomeTab).toBe('following');
   });
 
-  it('LOGINはトークンを保存し、プロフィール取得に成功するとuserIdとfollowListを設定する(正常系)', async () => {
+  // 以前はこのログイン後の処理(ユーザID・フォロー一覧の取得)がLOGIN
+  // ミューテーションの中で行われていたが、「commit(LOGIN)した直後に
+  // getUserIdを読む画面がuserId確定前の値を読んでしまう」レース
+  // コンディションの原因になっていたため、FETCH_SESSIONアクションに
+  // 切り出した。jwtのセット(SET_JWT、同期処理)とは別に、このアクションの
+  // 完了(resolve)を待てばuserId等が必ず確定していることをテストする。
+  it('FETCH_SESSIONはプロフィール取得に成功するとuserIdとfollowListを設定する(正常系)', async () => {
     mockedAxios.get.mockImplementation((url: string) => {
       if (url === '/api/myprofile/') {
         return Promise.resolve({ data: [{ id: 42 }] });
@@ -76,9 +80,8 @@ describe('store mutations', () => {
       return Promise.reject(new Error(`unexpected url: ${url}`));
     });
 
-    store.commit(MutationTypes.LOGIN, 'valid-token');
-    await flushPromises();
-    await flushPromises();
+    store.commit(MutationTypes.SET_JWT, 'valid-token');
+    await store.dispatch(ActionTypes.FETCH_SESSION);
 
     expect(store.getters.getToken).toBe('valid-token');
     expect(store.getters.getUserId).toBe(42);
@@ -86,12 +89,11 @@ describe('store mutations', () => {
     expect(localStorage.getItem('haiku_jwt')).toBe('valid-token');
   });
 
-  it('LOGINはプロフィール取得に失敗するとトークンをクリアする(異常系)', async () => {
+  it('FETCH_SESSIONはプロフィール取得に失敗するとトークンをクリアする(異常系)', async () => {
     mockedAxios.get.mockRejectedValue(new Error('invalid token'));
 
-    store.commit(MutationTypes.LOGIN, 'invalid-token');
-    await flushPromises();
-    await flushPromises();
+    store.commit(MutationTypes.SET_JWT, 'invalid-token');
+    await store.dispatch(ActionTypes.FETCH_SESSION);
 
     expect(store.getters.getToken).toBe('');
     expect(store.getters.getUserId).toBe(0);

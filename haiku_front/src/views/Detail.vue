@@ -60,7 +60,7 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, onMounted, reactive, computed } from 'vue';
+import { defineComponent, reactive, computed, watch } from 'vue';
 import axios from 'axios';
 import { ActionTypes, useStore } from '../store';
 import { useRouter } from '../router';
@@ -71,6 +71,14 @@ export default defineComponent({
   setup() {
     const store = useStore();
     const router = useRouter();
+
+    // ルート(/detail/:id)のidをcomputedで参照する。Vue Routerは同じ
+    // コンポーネントで:idだけが変わる遷移(例: 戻る/進むでの別の句の詳細
+    // ページへの遷移)だとインスタンスを使い回す(=このsetup()は再実行
+    // されない)ため、below のonMountedだけだと最初に表示した句のまま
+    // 固まってしまい、「別の句の詳細画面のはずなのに前の投稿者の情報
+    // (アバター画像など)が表示されたままになる」不具合の原因になっていた。
+    const haikuId = computed(() => router.currentRoute.value.params.id);
 
     const state = reactive({
       // content/createdAt/goodは任意項目のためここでは初期化せず、
@@ -155,7 +163,7 @@ export default defineComponent({
     const getComments = (): void => {
       axios
         .get('/api/comments/', {
-          params: { post: router.currentRoute.value.params.id },
+          params: { post: haikuId.value },
         })
         .then((req) => {
           state.comments = req.data;
@@ -165,17 +173,25 @@ export default defineComponent({
         });
     };
 
-    onMounted(() => {
-      axios
-        .get(`/api/haikus/${router.currentRoute.value.params.id}/`)
-        .then((req) => {
-          state.haiku = req.data;
-        })
-        .catch((err) => {
-          console.error(err);
-        });
-      getComments();
-    });
+    // haikuIdの変化(=別の句の詳細画面へ遷移した)を検知して再取得する。
+    // immediate: trueにより初回表示時にも実行されるため、onMountedは
+    // 使わない(上の不具合の根本原因が「idが変わってもこの処理が再実行
+    // されないこと」だったため)。
+    watch(
+      haikuId,
+      () => {
+        axios
+          .get(`/api/haikus/${haikuId.value}/`)
+          .then((req) => {
+            state.haiku = req.data;
+          })
+          .catch((err) => {
+            console.error(err);
+          });
+        getComments();
+      },
+      { immediate: true }
+    );
     const edit = () => {
       router.push({
         path: `/edit/${router.currentRoute.value.params.id}`,

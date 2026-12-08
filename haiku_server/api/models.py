@@ -10,7 +10,16 @@ from django.conf import settings
 
 def upload_avatar_path(instance, filename):
   ext = filename.split('.')[-1]
-  return f'avatars/{instance.userProfile.id}{instance.nickName}.{ext}'
+  # instance.userProfile.id (数字のみ)と instance.nickName (任意の文字列、
+  # 空の場合もある)の間に区切り文字を入れずに連結していたため、例えば
+  # userProfile.id=1・nickName='23' のユーザーと、userProfile.id=12・
+  # nickName='3' の別ユーザーが、どちらも同じ 'avatars/123.ext' という
+  # S3オブジェクトキーを生成してしまい、後からアップロードした方が相手の
+  # アバター画像を上書きしてしまう(＝違う人のプロフィール画像が表示される)
+  # 不具合があった。idは常に数字のみなので、区切り文字(ここでは'_')を
+  # 挟むことで、2つの(id, nickName)の組が異なれば生成される文字列も
+  # 必ず異なるようにしている。
+  return f'avatars/{instance.userProfile.id}_{instance.nickName}.{ext}'
 
 
 # アバター画像のアップロード上限

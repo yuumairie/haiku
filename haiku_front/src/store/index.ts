@@ -66,7 +66,8 @@ const state: State = {
 };
 
 export enum MutationTypes {
-  LOGIN = 'LOGIN',
+  SET_JWT = 'SET_JWT',
+  SET_USER_ID = 'SET_USER_ID',
   LOGOUT = 'LOGOUT',
   GOOD = 'GOOD',
   FOLLOW_LIST = 'FOLLOW_LIST',
@@ -74,12 +75,14 @@ export enum MutationTypes {
 }
 export enum ActionTypes {
   LOGIN = 'LOGIN',
+  FETCH_SESSION = 'FETCH_SESSION',
   GOOD = 'GOOD',
   FOLLOW_LIST = 'FOLLOW_LIST',
 }
 
 export type Mutations<S = State> = {
-  [MutationTypes.LOGIN](state: S, payload: string): void;
+  [MutationTypes.SET_JWT](state: S, payload: string): void;
+  [MutationTypes.SET_USER_ID](state: S, payload: number): void;
   [MutationTypes.LOGOUT](state: S): void;
   [MutationTypes.GOOD](state: S, payload: Array<GoodModel>): void;
   [MutationTypes.FOLLOW_LIST](state: S, payload: Array<FollowModel>): void;
@@ -87,40 +90,24 @@ export type Mutations<S = State> = {
 };
 
 const mutations: MutationTree<State> & Mutations = {
-  // login mutation（画面ロード時の復元でも使う）
-  [MutationTypes.LOGIN](state: State, payload: string) {
+  // jwtのセット＋localStorageへの永続化のみを行う（同期処理）。
+  // 以前はこのmutationの中でユーザID取得などの非同期処理まで行っていたが、
+  // Vuexのmutationは同期的であるべきという原則に反するうえ、
+  // 「commit(LOGIN)した直後にgetUserIdを読む」呼び出し元(画面遷移など)が
+  // userId確定前の値(0、あるいは別アカウントでログインし直した直後は前の
+  // ユーザのID)を読んでしまうレースコンディションの原因になっていた
+  // (例: ログイン直後すぐにプロフィール画面を開くと、一瞬だけ別人の
+  // アバター画像が表示される)。非同期処理はFETCH_SESSIONアクション側に
+  // 切り出し、ログインの完了(resolve)を待ってから画面遷移すれば
+  // getUserIdが必ず正しい値になっているようにした。
+  [MutationTypes.SET_JWT](state: State, payload: string) {
     state.jwt = payload;
     persistToken(payload);
-    const headers = {
-      'Content-Type': 'application/json',
-      Authorization: `JWT ${payload}`,
-    };
-    axios
-      .get('/api/myprofile/', {
-        headers: headers,
-      })
-      .then((res) => {
-        state.userId = res.data[0].id;
-        // 自分がフォローしているユーザ一覧を取得する（userId確定後に行う）
-        axios
-          .get('/api/follows/', {
-            headers: headers,
-            params: { follower: state.userId },
-          })
-          .then((followRes) => {
-            state.followList = followRes.data;
-          })
-          .catch((followErr) => {
-            console.error(followErr);
-          });
-      })
-      .catch((err) => {
-        console.error(err);
-        // トークンが無効・期限切れの場合はログイン状態をクリアする
-        state.jwt = '';
-        state.userId = 0;
-        clearStoredToken();
-      });
+  },
+
+  // userIdのセットのみを行う（同期処理）
+  [MutationTypes.SET_USER_ID](state: State, payload: number) {
+    state.userId = payload;
   },
 
   // logout mutation
@@ -161,12 +148,18 @@ type AugmentedActionContext = {
 
 export interface Actions {
   [ActionTypes.LOGIN](
-    { commit }: AugmentedActionContext,
+    { commit, dispatch }: AugmentedActionContext,
     payload: {
       email: string;
       password: string;
     },
-  ): void;
+  ): Promise<string>;
+
+  // 保存済み(またはセット済み)のjwtを前提に、ユーザID・フォロー一覧を
+  // 取得してstoreへ反映する。ページ再読み込み時のセッション復元と、
+  // LOGINアクションの両方から使う共通処理（呼び出し前にjwtがstateに
+  // セット済みであること）。
+  [ActionTypes.FETCH_SESSION]({ commit }: AugmentedActionContext): Promise<void>;
 
   [ActionTypes.GOOD]({ commit }: AugmentedActionContext): void;
 
@@ -174,19 +167,48 @@ export interface Actions {
 }
 
 export const actions: ActionTree<State, State> & Actions = {
-  // login action
-  [ActionTypes.LOGIN]({ commit }, data) {
-    return new Promise((resolve, reject) => {
-      axios
-        .post('/authen/jwt/create', data)
-        .then((res) => {
-          commit(MutationTypes.LOGIN, res.data.access);
-          resolve(res.data.access);
-        })
-        .catch((err) => {
-          reject(err);
-        });
+  // login action: ログインフォームからの新規ログイン。
+  // トークン取得→(FETCH_SESSIONで)ユーザID・フォロー一覧の取得まで
+  // すべて完了してからresolveする。このPromiseの完了を待ってから画面
+  // 遷移・getUserIdの参照を行うかぎり、レースコンディションは起きない。
+  [ActionTypes.LOGIN]({ commit, dispatch }, data) {
+    return axios.post('/authen/jwt/create', data).then((res) => {
+      commit(MutationTypes.SET_JWT, res.data.access);
+      return dispatch(ActionTypes.FETCH_SESSION).then(() => res.data.access);
     });
+  },
+
+  // 保存済み(またはセット済み)のjwtを使ってユーザID・フォロー一覧を取得し
+  // storeへ反映する。ページ再読み込み時のセッション復元と、LOGINアクション
+  // の両方から呼ばれる共通処理。トークンが無効・期限切れの場合はログイン
+  // 状態をクリアする。
+  [ActionTypes.FETCH_SESSION]({ commit }) {
+    const headers = {
+      'Content-Type': 'application/json',
+      Authorization: `JWT ${state.jwt}`,
+    };
+    return axios
+      .get('/api/myprofile/', { headers: headers })
+      .then((res) => {
+        const userId = res.data[0].id;
+        commit(MutationTypes.SET_USER_ID, userId);
+        return axios
+          .get('/api/follows/', {
+            headers: headers,
+            params: { follower: userId },
+          })
+          .then((followRes) => {
+            commit(MutationTypes.FOLLOW_LIST, followRes.data);
+          })
+          .catch((followErr) => {
+            console.error(followErr);
+          });
+      })
+      .catch((err) => {
+        console.error(err);
+        commit(MutationTypes.SET_JWT, '');
+        commit(MutationTypes.SET_USER_ID, 0);
+      });
   },
 
   // good action
