@@ -102,7 +102,16 @@ const mutations: MutationTree<State> & Mutations = {
   // getUserIdが必ず正しい値になっているようにした。
   [MutationTypes.SET_JWT](state: State, payload: string) {
     state.jwt = payload;
-    persistToken(payload);
+    // 空文字列(ログアウト相当)の場合はlocalStorageにkeyごと残らないよう
+    // clearStoredToken()(removeItem)を使う。persistToken('')のまま
+    // setItemしてしまうと、キー自体は残って値だけ空文字列になり、
+    // localStorage.getItem()がnullではなく''を返してしまう
+    // (元のclearStoredToken()を使っていた実装からの退行だった)。
+    if (payload) {
+      persistToken(payload);
+    } else {
+      clearStoredToken();
+    }
   },
 
   // userIdのセットのみを行う（同期処理）
