@@ -35,6 +35,20 @@ ALLOWED_HOSTS = os.environ.get(
   'DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1,backend'
 ).split(',')
 
+# CloudFront経由でadminにアクセスした際、ログインPOSTがCSRF検証で弾かれる問題への対応。
+# ALLOWED_HOSTSを通っていてもCSRF_TRUSTED_ORIGINSは完全に別の設定で、Django 4.0以降は
+# リクエストがHTTPSの場合、ブラウザが送るOrigin/Refererヘッダ(https://<cloudfront
+# ドメイン>)が、Djangoから見えるHost(CloudFrontがオリジンへ転送するHost、ALBのドメイン
+# になっていることが多い)と一致しないと問答無用で「CSRF検証に失敗しました」になる。
+# ここを明示的に信頼済みオリジンとして登録することで解決する。
+# 値は必ずスキーム(https://)付きで指定すること(例: https://d3ju4nqs2vr69t.cloudfront.net、
+# もしくはサブドメインワイルドカードとして https://*.cloudfront.net)。
+# ワイルドカードはALLOWED_HOSTSの先頭ドット方式(.cloudfront.net)とは書き方が違うので注意。
+CSRF_TRUSTED_ORIGINS = [
+  origin for origin in os.environ.get('DJANGO_CSRF_TRUSTED_ORIGINS', '').split(',')
+  if origin
+]
+
 
 # Application definition
 
