@@ -152,6 +152,17 @@ export default defineComponent({
     flex: 1 1 auto;
     min-width: 0;
   }
+  /* コンテナ(.nav-bar)が狭くなると、従来のobject-fit: coverでは
+     画像の水平方向の中心を基準に切り取られる。この画像は左側に
+     挿絵、右側に大きく「ハイク友の会」の文字が配置されており、
+     画像全体の中心点は文字側に寄っているため、幅が狭くなるほど
+     左の挿絵から先に大きく削れ、画面幅によって見え方(バランス)が
+     バラバラになっていた。containに変更し、画像全体(挿絵+文字)を
+     常に欠けさせず縮小表示することで解消する。 */
+  .header-image {
+    object-fit: contain;
+    object-position: left center;
+  }
   .menu-toggle {
     display: flex;
   }
