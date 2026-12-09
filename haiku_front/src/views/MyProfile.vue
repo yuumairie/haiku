@@ -307,6 +307,9 @@ export default defineComponent({
 }
 
 .field-input {
+  /* inputは本来幅の狭い既定サイズのため、カード幅いっぱいに広げる
+     (スマホ幅でも見た目・タップのしやすさが揃うようにする) */
+  width: 100%;
   box-sizing: border-box;
   padding: 10px 12px;
   border: 1px solid #d8c9a3;

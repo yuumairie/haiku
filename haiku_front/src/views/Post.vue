@@ -323,4 +323,15 @@ export default defineComponent({
   cursor: not-allowed;
   box-shadow: none;
 }
+
+
+/* スマホ幅: 装飾の梅の枝が短冊と重なって見えすぎないよう小さくする */
+@media (max-width: 576px) {
+  .deco-branch {
+    width: 90px;
+    height: 90px;
+    top: -4px;
+    right: 2%;
+  }
+}
 </style>

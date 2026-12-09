@@ -275,4 +275,25 @@ export default defineComponent({
   box-shadow: none;
   border: 1px solid #d8c9a3;
 }
+
+/* スマホ幅: 他画面と統一感のある余白・文字サイズにする */
+@media (max-width: 576px) {
+  .user-haiku {
+    padding: 0 12px 40px;
+  }
+
+  .user-haiku-title {
+    font-size: 20px;
+    letter-spacing: 4px;
+  }
+
+  .follow-area {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .cards {
+    gap: 4px;
+  }
+}
 </style>

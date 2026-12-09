@@ -118,7 +118,11 @@ export default defineComponent({
 }
 
 .comment-card {
-  width: 300px;
+  /* 固定幅だと320px級の極端に狭い画面でだけはみ出す可能性があるため、
+     max-widthにして狭い画面では自然に縮むようにする */
+  width: 100%;
+  max-width: 300px;
+  box-sizing: border-box;
   padding: 24px 20px;
   background-color: #faf6ea;
   background-image: repeating-linear-gradient(

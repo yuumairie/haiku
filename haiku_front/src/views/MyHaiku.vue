@@ -163,4 +163,37 @@ export default defineComponent({
   font-size: 14px;
   line-height: 2;
 }
+
+/* スマホ幅: ヘッダーの横並びがはみ出さないよう折り返し、
+   余白・文字サイズを縮める */
+@media (max-width: 576px) {
+  .my-haiku {
+    padding: 0 12px 40px;
+  }
+
+  .my-haiku-header {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 16px 4px 12px;
+  }
+
+  .my-haiku-title {
+    font-size: 20px;
+    letter-spacing: 4px;
+  }
+
+  .header-links {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .post-button {
+    padding: 7px 16px;
+    font-size: 13px;
+  }
+
+  .cards {
+    gap: 4px;
+  }
+}
 </style>

@@ -282,4 +282,47 @@ export default defineComponent({
   font-size: 14px;
   line-height: 2;
 }
+
+/* スマホ幅: ヘッダー・タブの横並びがはみ出さないよう折り返し、
+   余白・文字サイズを縮める */
+@media (max-width: 576px) {
+  .home {
+    padding: 0 12px 40px;
+  }
+
+  .home-header {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 16px 4px 12px;
+  }
+
+  .home-title {
+    font-size: 20px;
+    letter-spacing: 4px;
+  }
+
+  .header-links {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .post-button {
+    padding: 7px 16px;
+    font-size: 13px;
+  }
+
+  .tabs {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .tab {
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+
+  .cards {
+    gap: 4px;
+  }
+}
 </style>

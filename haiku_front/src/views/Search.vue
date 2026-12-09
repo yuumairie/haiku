@@ -273,4 +273,18 @@ export default defineComponent({
   font-size: 14px;
   line-height: 2;
 }
+
+/* スマホ幅: 他画面と統一感のある余白・文字サイズにする
+   (検索フォーム自体は元々flex-wrap/min-width/max-widthで
+   横はみ出ししない作りになっている) */
+@media (max-width: 576px) {
+  .search-page {
+    padding: 0 12px 40px;
+  }
+
+  .search-title {
+    font-size: 20px;
+    letter-spacing: 4px;
+  }
+}
 </style>
