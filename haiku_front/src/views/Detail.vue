@@ -30,7 +30,9 @@
     >
       {{ isFollowing ? '購読中' : '+読者になる' }}
     </div>
-
+    <div>
+      <button @click="requestCritique()">先生へ添削依頼</button>
+    </div>
     <div class="actions" v-if="state.haiku.userPost.id === userId">
       <div class="edit" @click="edit()">編集する</div>
       <div class="delete" @click="deleteHaiku()">削除する</div>
@@ -129,7 +131,7 @@ export default defineComponent({
     });
 
     //フォロー・フォロー解除を切り替える
-    const toggleFollow = (): void => {
+    const toggleFollow = async (): Promise<void> => {
       const targetId = state.haiku.userPost.id;
       const headers = {
         'Content-Type': 'application/json',
@@ -140,37 +142,40 @@ export default defineComponent({
         if (!follow) {
           return;
         }
-        axios
-          .delete(`/api/follows/${follow.id}/`, { headers: headers })
-          .then(() => {
-            store.dispatch(ActionTypes.FOLLOW_LIST);
-          })
-          .catch((err) => {
-            console.error(err);
-          });
+        try {
+          await axios.delete(`/api/follows/${follow.id}/`, { headers: headers });
+          store.dispatch(ActionTypes.FOLLOW_LIST);
+        } catch (err) {
+          // ユーザーへの通知は共通のaxiosインターセプタ(main.ts)が行う
+          // (通信エラー・権限エラー・サーバーエラー等で共通トーストが表示される)ため、
+          // ここではデバッグ用にconsole.errorするだけでよい。
+          console.error(err);
+        }
       } else {
-        axios
-          .post('/api/follows/', { following: targetId }, { headers: headers })
-          .then(() => {
-            store.dispatch(ActionTypes.FOLLOW_LIST);
-          })
-          .catch((err) => {
-            console.error(err);
-          });
+        try {
+          await axios.post('/api/follows/', { following: targetId }, { headers: headers });
+          store.dispatch(ActionTypes.FOLLOW_LIST);
+        } catch (err) {
+          // ユーザーへの通知は共通のaxiosインターセプタ(main.ts)が行う
+          // (通信エラー・権限エラー・サーバーエラー等で共通トーストが表示される)ため、
+          // ここではデバッグ用にconsole.errorするだけでよい。
+          console.error(err);
+        }
       }
     };
     //コメント一覧を取得する
-    const getComments = (): void => {
-      axios
-        .get('/api/comments/', {
+    const getComments = async (): Promise<void> => {
+      try {
+        const req = await axios.get('/api/comments/', {
           params: { post: haikuId.value },
-        })
-        .then((req) => {
-          state.comments = req.data;
-        })
-        .catch((err) => {
-          console.error(err);
         });
+        state.comments = req.data;
+      } catch (err) {
+        // ユーザーへの通知は共通のaxiosインターセプタ(main.ts)が行う
+        // (通信エラー・権限エラー・サーバーエラー等で共通トーストが表示される)ため、
+        // ここではデバッグ用にconsole.errorするだけでよい。
+        console.error(err);
+      }
     };
 
     // haikuIdの変化(=別の句の詳細画面へ遷移した)を検知して再取得する。
@@ -180,14 +185,21 @@ export default defineComponent({
     watch(
       haikuId,
       () => {
-        axios
-          .get(`/api/haikus/${haikuId.value}/`)
-          .then((req) => {
+        // 句本体の取得とコメント一覧の取得(getComments)は互いに独立した
+        // リクエストのため、片方の完了を待たず並行して走らせる
+        // (async IIFEにして、watchのコールバック自体は従来通り
+        //  同期的にgetComments()を呼び出す)。
+        (async () => {
+          try {
+            const req = await axios.get(`/api/haikus/${haikuId.value}/`);
             state.haiku = req.data;
-          })
-          .catch((err) => {
+          } catch (err) {
+            // ユーザーへの通知は共通のaxiosインターセプタ(main.ts)が行う
+            // (通信エラー・権限エラー・サーバーエラー等で共通トーストが表示される)ため、
+            // ここではデバッグ用にconsole.errorするだけでよい。
             console.error(err);
-          });
+          }
+        })();
         getComments();
       },
       { immediate: true }
@@ -198,6 +210,7 @@ export default defineComponent({
         query: { from: listFrom.value },
       });
     };
+    const requestCritique = () => {};
 
     //投稿者名をクリックしたらそのユーザのプロフィール（俳句一覧）画面へ遷移する
     const goToProfile = (): void => {
@@ -213,7 +226,7 @@ export default defineComponent({
     };
 
     //削除
-    const deleteHaiku = () => {
+    const deleteHaiku = async (): Promise<void> => {
       if (!window.confirm('この句を削除しますか？')) {
         return;
       }
@@ -221,16 +234,17 @@ export default defineComponent({
         'Content-Type': 'application/json',
         Authorization: `JWT ${jwt.value}`,
       };
-      axios
-        .delete(`/api/haikus/${router.currentRoute.value.params.id}/`, {
+      try {
+        await axios.delete(`/api/haikus/${router.currentRoute.value.params.id}/`, {
           headers: headers,
-        })
-        .then(() => {
-          router.push('/home');
-        })
-        .catch((err) => {
-          console.error(err);
         });
+        router.push('/home');
+      } catch (err) {
+        // ユーザーへの通知は共通のaxiosインターセプタ(main.ts)が行う
+        // (通信エラー・権限エラー・サーバーエラー等で共通トーストが表示される)ため、
+        // ここではデバッグ用にconsole.errorするだけでよい。
+        console.error(err);
+      }
     };
 
     return {
@@ -241,6 +255,7 @@ export default defineComponent({
       isFollowing,
       toggleFollow,
       edit,
+      requestCritique,
       deleteHaiku,
       goBack,
       getComments,

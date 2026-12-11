@@ -107,31 +107,27 @@ export default defineComponent({
     };
 
     //俳句をキーワードで検索する
-    const searchHaiku = (): void => {
-      axios
-        .get('/api/haikus/', {
+    const searchHaiku = async (): Promise<void> => {
+      try {
+        const req = await axios.get('/api/haikus/', {
           params: { content: state.haikuKeyword, season: state.season },
-        })
-        .then((req) => {
-          state.haikuResults = req.data;
-          state.haikuSearched = true;
-        })
-        .catch((err) => {
-          console.error(err);
         });
+        state.haikuResults = req.data;
+        state.haikuSearched = true;
+      } catch (err) {
+        console.error(err);
+      }
     };
 
     //ユーザ名でユーザを検索する
-    const searchUser = (): void => {
-      axios
-        .get('/api/users/', { params: { username: state.userKeyword } })
-        .then((req) => {
-          state.userResults = req.data;
-          state.userSearched = true;
-        })
-        .catch((err) => {
-          console.error(err);
-        });
+    const searchUser = async (): Promise<void> => {
+      try {
+        const req = await axios.get('/api/users/', { params: { username: state.userKeyword } });
+        state.userResults = req.data;
+        state.userSearched = true;
+      } catch (err) {
+        console.error(err);
+      }
     };
 
     //検索結果のユーザの句一覧画面へ遷移する

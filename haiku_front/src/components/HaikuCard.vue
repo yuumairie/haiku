@@ -159,7 +159,7 @@ export default defineComponent({
       return 0;
     };
 
-    const clickGood = (isGood: boolean, id: string): void => {
+    const clickGood = async (isGood: boolean, id: string): Promise<void> => {
       const data = {
         user: state.userId,
         haiku: id,
@@ -169,31 +169,27 @@ export default defineComponent({
         Authorization: `JWT ${store.getters.getToken}`,
       };
       if (isGood) {
-        axios
-          .post('/api/goods/', data, {
+        try {
+          await axios.post('/api/goods/', data, {
             headers: headers,
-          })
-          .then(() => {
-            //ユーザのいいね一覧取得
-            store.dispatch(ActionTypes.GOOD);
-            emit('get-haiku-list');
-          })
-          .catch((err) => {
-            console.error(err);
           });
+          //ユーザのいいね一覧取得
+          store.dispatch(ActionTypes.GOOD);
+          emit('get-haiku-list');
+        } catch (err) {
+          console.error(err);
+        }
       } else {
-        axios
-          .delete(`/api/goods/${getMyGood(state.userId, id)}/`, {
+        try {
+          await axios.delete(`/api/goods/${getMyGood(state.userId, id)}/`, {
             headers: headers,
-          })
-          .then(() => {
-            //ユーザのいいね一覧取得
-            store.dispatch(ActionTypes.GOOD);
-            emit('get-haiku-list');
-          })
-          .catch((err) => {
-            console.error(err);
           });
+          //ユーザのいいね一覧取得
+          store.dispatch(ActionTypes.GOOD);
+          emit('get-haiku-list');
+        } catch (err) {
+          console.error(err);
+        }
       }
     };
     return {

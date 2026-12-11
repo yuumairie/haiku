@@ -69,7 +69,7 @@ describe('Edit.vue', () => {
     expect(mockedAxios.patch).toHaveBeenCalledWith(
       '/api/haikus/7/',
       expect.objectContaining({ content: '直した句', isPublic: true }),
-      expect.anything(),
+      expect.anything()
     );
     expect(push).toHaveBeenCalledWith({ path: '/detail/7', query: { from: 'mine' } });
   });

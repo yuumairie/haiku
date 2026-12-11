@@ -47,17 +47,15 @@ export default defineComponent({
     const userId = computed(() => store.getters.getUserId);
 
     //userPostをクエリパラメータに付けて、自分の投稿だけをサーバー側で絞り込んでもらう
-    const getHaikuList = (): void => {
-      axios
-        .get('/api/haikus/', {
+    const getHaikuList = async (): Promise<void> => {
+      try {
+        const req = await axios.get('/api/haikus/', {
           params: { userPost: userId.value },
-        })
-        .then((req) => {
-          state.haikuList = req.data;
-        })
-        .catch((err) => {
-          console.error(err);
         });
+        state.haikuList = req.data;
+      } catch (err) {
+        console.error(err);
+      }
     };
 
     //リロード直後はuserIdの取得が非同期で遅れて届くことがあるため、

@@ -14,6 +14,9 @@ import { GoodModel, FollowModel } from '../types/task.d';
 
 // リロードしてもログイン状態を保持するためのlocalStorageキー
 const JWT_STORAGE_KEY = 'haiku_jwt';
+// アクセストークン(有効期限60分)が切れた際に、再ログインなしで新しい
+// アクセストークンを取得するためのリフレッシュトークン用キー
+const REFRESH_JWT_STORAGE_KEY = 'haiku_refresh_jwt';
 
 const loadStoredToken = (): string => {
   try {
@@ -40,6 +43,31 @@ const clearStoredToken = (): void => {
   }
 };
 
+const loadStoredRefreshToken = (): string => {
+  try {
+    return localStorage.getItem(REFRESH_JWT_STORAGE_KEY) || '';
+  } catch (e) {
+    console.error(e);
+    return '';
+  }
+};
+
+const persistRefreshToken = (token: string): void => {
+  try {
+    localStorage.setItem(REFRESH_JWT_STORAGE_KEY, token);
+  } catch (e) {
+    console.error(e);
+  }
+};
+
+const clearStoredRefreshToken = (): void => {
+  try {
+    localStorage.removeItem(REFRESH_JWT_STORAGE_KEY);
+  } catch (e) {
+    console.error(e);
+  }
+};
+
 // ホーム画面（皆の句）で選択中のタブ。戻るボタンで画面に戻った時にも
 // 選択していたタブを復元できるよう、コンポーネントのローカル状態ではなく
 // ストアで持つ
@@ -49,6 +77,7 @@ export type State = {
   name: string;
   email: string;
   jwt: string;
+  refreshToken: string;
   userId: number;
   goodList: Array<GoodModel>;
   followList: Array<FollowModel>;
@@ -59,6 +88,7 @@ const state: State = {
   email: '',
   // 起動時にlocalStorageに保存済みのJWTがあれば復元する
   jwt: loadStoredToken(),
+  refreshToken: loadStoredRefreshToken(),
   userId: 0,
   goodList: [],
   followList: [],
@@ -67,6 +97,7 @@ const state: State = {
 
 export enum MutationTypes {
   SET_JWT = 'SET_JWT',
+  SET_REFRESH_TOKEN = 'SET_REFRESH_TOKEN',
   SET_USER_ID = 'SET_USER_ID',
   LOGOUT = 'LOGOUT',
   GOOD = 'GOOD',
@@ -76,12 +107,14 @@ export enum MutationTypes {
 export enum ActionTypes {
   LOGIN = 'LOGIN',
   FETCH_SESSION = 'FETCH_SESSION',
+  REFRESH_TOKEN = 'REFRESH_TOKEN',
   GOOD = 'GOOD',
   FOLLOW_LIST = 'FOLLOW_LIST',
 }
 
 export type Mutations<S = State> = {
   [MutationTypes.SET_JWT](state: S, payload: string): void;
+  [MutationTypes.SET_REFRESH_TOKEN](state: S, payload: string): void;
   [MutationTypes.SET_USER_ID](state: S, payload: number): void;
   [MutationTypes.LOGOUT](state: S): void;
   [MutationTypes.GOOD](state: S, payload: Array<GoodModel>): void;
@@ -114,6 +147,17 @@ const mutations: MutationTree<State> & Mutations = {
     }
   },
 
+  // リフレッシュトークンのセット＋永続化のみを行う（同期処理）。
+  // SET_JWTと同じ理由で、空文字列の場合はkeyごと削除する。
+  [MutationTypes.SET_REFRESH_TOKEN](state: State, payload: string) {
+    state.refreshToken = payload;
+    if (payload) {
+      persistRefreshToken(payload);
+    } else {
+      clearStoredRefreshToken();
+    }
+  },
+
   // userIdのセットのみを行う（同期処理）
   [MutationTypes.SET_USER_ID](state: State, payload: number) {
     state.userId = payload;
@@ -122,6 +166,7 @@ const mutations: MutationTree<State> & Mutations = {
   // logout mutation
   [MutationTypes.LOGOUT](state: State) {
     state.jwt = '';
+    state.refreshToken = '';
     state.userId = 0;
     state.name = '';
     state.email = '';
@@ -130,6 +175,7 @@ const mutations: MutationTree<State> & Mutations = {
     // 購読中・いいねタブはログイン前提のため、ログアウト時は新着に戻す
     state.homeTab = 'new';
     clearStoredToken();
+    clearStoredRefreshToken();
   },
 
   // good mutation
@@ -170,9 +216,18 @@ export interface Actions {
   // セット済みであること）。
   [ActionTypes.FETCH_SESSION]({ commit }: AugmentedActionContext): Promise<void>;
 
-  [ActionTypes.GOOD]({ commit }: AugmentedActionContext): void;
+  // 保存済みのリフレッシュトークンを使って新しいアクセストークンを取得する。
+  // axiosの共通インターセプタが、アクセストークン切れ(401)を検知した際に
+  // 呼び出す。リフレッシュトークン自体が無効・期限切れの場合はこの
+  // Promiseがreject されるので、呼び出し側(インターセプタ)でログアウト
+  // 処理を行う。
+  [ActionTypes.REFRESH_TOKEN]({ commit }: AugmentedActionContext): Promise<string>;
 
-  [ActionTypes.FOLLOW_LIST]({ commit }: AugmentedActionContext): void;
+  // GOOD/FOLLOW_LISTはasync関数化した(Promise<void>を返す)ため、
+  // インターフェース側の戻り値もPromise<void>に合わせる。
+  [ActionTypes.GOOD]({ commit }: AugmentedActionContext): Promise<void>;
+
+  [ActionTypes.FOLLOW_LIST]({ commit }: AugmentedActionContext): Promise<void>;
 }
 
 export const actions: ActionTree<State, State> & Actions = {
@@ -180,81 +235,83 @@ export const actions: ActionTree<State, State> & Actions = {
   // トークン取得→(FETCH_SESSIONで)ユーザID・フォロー一覧の取得まで
   // すべて完了してからresolveする。このPromiseの完了を待ってから画面
   // 遷移・getUserIdの参照を行うかぎり、レースコンディションは起きない。
-  [ActionTypes.LOGIN]({ commit, dispatch }, data) {
-    return axios.post('/authen/jwt/create', data).then((res) => {
-      commit(MutationTypes.SET_JWT, res.data.access);
-      return dispatch(ActionTypes.FETCH_SESSION).then(() => res.data.access);
-    });
+  async [ActionTypes.LOGIN]({ commit, dispatch }, data) {
+    const res = await axios.post('/authen/jwt/create', data);
+    commit(MutationTypes.SET_JWT, res.data.access);
+    commit(MutationTypes.SET_REFRESH_TOKEN, res.data.refresh);
+    await dispatch(ActionTypes.FETCH_SESSION);
+    return res.data.access;
+  },
+
+  // リフレッシュトークンで新しいアクセストークンを取得する。
+  // (リフレッシュ自体はaxiosの共通インターセプタでのみ呼ばれ、画面からは
+  //  直接呼ばない想定のため、ヘッダは素のaxiosで組み立てる)
+  async [ActionTypes.REFRESH_TOKEN]({ commit }) {
+    const res = await axios.post('/authen/jwt/refresh', { refresh: state.refreshToken });
+    commit(MutationTypes.SET_JWT, res.data.access);
+    return res.data.access;
   },
 
   // 保存済み(またはセット済み)のjwtを使ってユーザID・フォロー一覧を取得し
   // storeへ反映する。ページ再読み込み時のセッション復元と、LOGINアクション
   // の両方から呼ばれる共通処理。トークンが無効・期限切れの場合はログイン
   // 状態をクリアする。
-  [ActionTypes.FETCH_SESSION]({ commit }) {
+  async [ActionTypes.FETCH_SESSION]({ commit }) {
     const headers = {
       'Content-Type': 'application/json',
       Authorization: `JWT ${state.jwt}`,
     };
-    return axios
-      .get('/api/myprofile/', { headers: headers })
-      .then((res) => {
-        const userId = res.data[0].id;
-        commit(MutationTypes.SET_USER_ID, userId);
-        return axios
-          .get('/api/follows/', {
-            headers: headers,
-            params: { follower: userId },
-          })
-          .then((followRes) => {
-            commit(MutationTypes.FOLLOW_LIST, followRes.data);
-          })
-          .catch((followErr) => {
-            console.error(followErr);
-          });
-      })
-      .catch((err) => {
-        console.error(err);
-        commit(MutationTypes.SET_JWT, '');
-        commit(MutationTypes.SET_USER_ID, 0);
-      });
+    try {
+      const res = await axios.get('/api/myprofile/', { headers: headers });
+      const userId = res.data[0].id;
+      commit(MutationTypes.SET_USER_ID, userId);
+      try {
+        const followRes = await axios.get('/api/follows/', {
+          headers: headers,
+          params: { follower: userId },
+        });
+        commit(MutationTypes.FOLLOW_LIST, followRes.data);
+      } catch (followErr) {
+        console.error(followErr);
+      }
+    } catch (err) {
+      console.error(err);
+      commit(MutationTypes.SET_JWT, '');
+      commit(MutationTypes.SET_USER_ID, 0);
+    }
   },
 
   // good action
-  [ActionTypes.GOOD]({ commit }) {
+  async [ActionTypes.GOOD]({ commit }) {
     const headers = {
       'Content-Type': 'application/json',
       Authorization: `JWT ${state.jwt}`,
     };
-    axios
-      .get('/api/goods/', {
+    try {
+      const res = await axios.get('/api/goods/', {
         headers: headers,
-      })
-      .then((res) => {
-        commit(MutationTypes.GOOD, res.data);
-      })
-      .catch((err) => {
-        console.error(err);
       });
+      commit(MutationTypes.GOOD, res.data);
+    } catch (err) {
+      console.error(err);
+    }
   },
 
   // follow list action（フォロー・フォロー解除のたびに最新化する）
-  [ActionTypes.FOLLOW_LIST]({ commit }) {
+  async [ActionTypes.FOLLOW_LIST]({ commit }) {
     const headers = {
       'Content-Type': 'application/json',
       Authorization: `JWT ${state.jwt}`,
     };
-    axios
-      .get('/api/follows/', {
+    try {
+      const res = await axios.get('/api/follows/', {
         headers: headers,
         params: { follower: state.userId },
-      })
-      .then((res) => {
-        commit(MutationTypes.FOLLOW_LIST, res.data);
-      })
-      .catch((err) => {
-        console.error(err);
       });
+      commit(MutationTypes.FOLLOW_LIST, res.data);
+    } catch (err) {
+      console.error(err);
+    }
   },
 };
 export type Getters = {

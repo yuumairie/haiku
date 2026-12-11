@@ -33,54 +33,12 @@
 import { defineComponent, reactive } from 'vue';
 import { useStore, ActionTypes } from '../store';
 import { useRouter } from '../router';
+import { ApiError, extractErrorMessage } from '../utils/errorMessage';
 
 const fieldLabels: Record<string, string> = {
   email: 'アドレス',
   username: 'ユーザ名',
   password: 'パスワード',
-};
-
-// axiosのエラーから必要な部分だけを取り出すための最小限の型。
-// (anyを避けつつ、この関数が実際に使っているresponse.status/response.dataだけを表現する)
-interface ApiErrorResponse {
-  status: number;
-  data?: Record<string, unknown>;
-}
-
-interface ApiError {
-  response?: ApiErrorResponse;
-}
-
-const buildErrorMessage = (err: ApiError): string => {
-  const response = err?.response;
-
-  // サーバーには届いたがバリデーションエラー等が返ってきた場合
-  // (response.dataをここでローカル変数dataに取り出しておく。response.dataのままだと、
-  //  下のforEachのコールバック関数の中ではTypeScriptがundefinedの可能性を
-  //  再度考慮してしまい、型エラーになるため)
-  const data = response?.data;
-  if (data && typeof data === 'object') {
-    const lines: string[] = [];
-    Object.keys(data).forEach((key) => {
-      const label = fieldLabels[key] ?? key;
-      const value = data[key];
-      const texts = Array.isArray(value) ? value : [value];
-      texts.forEach((text) => {
-        lines.push(label ? `${label}: ${text}` : String(text));
-      });
-    });
-    if (lines.length > 0) {
-      return lines.join('\n');
-    }
-  }
-
-  // サーバーには届いたがハンドリングできない形式のエラー
-  if (response) {
-    return `登録に失敗しました。(エラーコード: ${response.status})`;
-  }
-
-  // サーバーに届かなかった場合（通信エラー・サーバー停止など）
-  return 'サーバーに接続できませんでした。しばらくしてから再度お試しください。';
 };
 
 export default defineComponent({
@@ -105,7 +63,7 @@ export default defineComponent({
     };
 
     //ログイン
-    const login = () => {
+    const login = async () => {
       state.errorMessageList = [];
       if (validate()) {
         return;
@@ -116,17 +74,15 @@ export default defineComponent({
       };
 
       //jwt取得
-      store
-        .dispatch(ActionTypes.LOGIN, data)
-        .then(() => {
-          //ユーザのいいね一覧取得
-          store.dispatch(ActionTypes.GOOD);
-          //ホーム画面へ移動
-          router.push('home');
-        })
-        .catch((err) => {
-          state.errorMessageList.push(buildErrorMessage(err));
-        });
+      try {
+        await store.dispatch(ActionTypes.LOGIN, data);
+        //ユーザのいいね一覧取得
+        store.dispatch(ActionTypes.GOOD);
+        //ホーム画面へ移動
+        router.push('home');
+      } catch (err) {
+        state.errorMessageList.push(extractErrorMessage(err as ApiError, fieldLabels, 'ログインに失敗しました。'));
+      }
     };
     return { state, login };
   },

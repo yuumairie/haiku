@@ -48,6 +48,8 @@
       <span class="visibility-label">非公開にする（自分だけに表示）</span>
     </label>
 
+    <div v-if="state.errorMessage" class="error-message">{{ state.errorMessage }}</div>
+
     <div class="post-actions">
       <button class="post-button" :disabled="!contentLength" @click="post()">投函</button>
     </div>
@@ -59,6 +61,7 @@ import { defineComponent, reactive, computed } from 'vue';
 import { useStore } from '../store';
 import { useRouter } from '../router';
 import axios from 'axios';
+import { ApiError, extractErrorMessage } from '../utils/errorMessage';
 // 短冊は五・七・五の3行を想定しているため、入力できる行数を3行までに制限する。
 // 文字数の上限（50文字）は改行を含めずに数える（改行は行の区切りであって句の文字では
 // ないため）。
@@ -96,6 +99,7 @@ export default defineComponent({
       haikuContent: '',
       // 公開範囲。チェックを入れると自分だけに表示される（非公開）
       isPrivate: false,
+      errorMessage: '',
     });
 
     //JWT
@@ -135,10 +139,11 @@ export default defineComponent({
     };
 
     //投稿関数
-    const post = () => {
+    const post = async () => {
       if (!state.haikuContent.trim()) {
         return;
       }
+      state.errorMessage = '';
       const data = {
         content: state.haikuContent,
         isPublic: !state.isPrivate,
@@ -148,16 +153,15 @@ export default defineComponent({
         Authorization: `JWT ${jwt.value}`,
       };
 
-      axios
-        .post('/api/haikus/', data, {
+      try {
+        const req = await axios.post('/api/haikus/', data, {
           headers: headers,
-        })
-        .then((req) => {
-          router.push(`/detail/${req.data.id}`);
-        })
-        .catch((err) => {
-          console.error(err);
         });
+        router.push(`/detail/${req.data.id}`);
+      } catch (err) {
+        state.errorMessage = extractErrorMessage(err as ApiError, {}, '投稿に失敗しました。');
+        console.error(err);
+      }
     };
     return { state, post, contentLength, onInput, textareaStyle };
   },
@@ -266,6 +270,13 @@ export default defineComponent({
   margin-top: 10px;
   font-size: 12px;
   color: #8a7c62;
+  letter-spacing: 1px;
+}
+
+.error-message {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #9c2f24;
   letter-spacing: 1px;
 }
 

@@ -86,6 +86,7 @@ import { defineComponent, reactive, computed, onMounted } from 'vue';
 import { useStore } from '../store';
 import { useRouter } from '../router';
 import axios from 'axios';
+import { ApiError, extractFieldError } from '../utils/errorMessage';
 
 // 短冊は五・七・五の3行を想定しているため、入力できる行数を3行までに制限する。
 // 文字数の上限（50文字）は改行を含めずに数える（改行は行の区切りであって句の文字では
@@ -172,18 +173,16 @@ export default defineComponent({
       }
     };
 
-    onMounted(() => {
-      axios
-        .get(`/api/haikus/${router.currentRoute.value.params.id}/`)
-        .then((req) => {
-          state.haikuContent = limitContent(req.data.content);
-          state.kigo = req.data.kigo || '';
-          state.season = req.data.season || '';
-          state.isPrivate = req.data.isPublic === false;
-        })
-        .catch((err) => {
-          console.error(err);
-        });
+    onMounted(async () => {
+      try {
+        const req = await axios.get(`/api/haikus/${router.currentRoute.value.params.id}/`);
+        state.haikuContent = limitContent(req.data.content);
+        state.kigo = req.data.kigo || '';
+        state.season = req.data.season || '';
+        state.isPrivate = req.data.isPublic === false;
+      } catch (err) {
+        console.error(err);
+      }
     });
 
     //戻る（編集対象のdetail画面へ戻る）
@@ -195,7 +194,7 @@ export default defineComponent({
     };
 
     //更新関数
-    const update = () => {
+    const update = async () => {
       if (!state.haikuContent.trim()) {
         return;
       }
@@ -211,22 +210,19 @@ export default defineComponent({
         Authorization: `JWT ${jwt.value}`,
       };
 
-      axios
-        .patch(`/api/haikus/${router.currentRoute.value.params.id}/`, data, {
+      try {
+        await axios.patch(`/api/haikus/${router.currentRoute.value.params.id}/`, data, {
           headers: headers,
-        })
-        .then(() => {
-          router.push({
-            path: `/detail/${router.currentRoute.value.params.id}`,
-            query: { from: listFrom.value },
-          });
-        })
-        .catch((err) => {
-          // 季語が本文に含まれていない場合などのサーバー側エラーを表示する
-          const kigoMessage = err.response && err.response.data && err.response.data.kigo;
-          state.kigoError = Array.isArray(kigoMessage) ? kigoMessage[0] : '更新に失敗しました。';
-          console.error(err);
         });
+        router.push({
+          path: `/detail/${router.currentRoute.value.params.id}`,
+          query: { from: listFrom.value },
+        });
+      } catch (err) {
+        // 季語が本文に含まれていない場合などのサーバー側エラーを表示する
+        state.kigoError = extractFieldError(err as ApiError, 'kigo', '更新に失敗しました。');
+        console.error(err);
+      }
     };
     return { state, update, jwt, contentLength, onInput, textareaStyle, goBack, listFrom };
   },

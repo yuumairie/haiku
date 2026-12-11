@@ -38,14 +38,18 @@
       <router-view />
       <div class="footer">Copyright © 2020 Inc. Co., Ltd., All Rights Unreserved.</div>
     </div>
+    <!-- APIエラー等の共通トースト表示。アプリ全体でここ1箇所だけに置く -->
+    <GlobalToast />
   </div>
 </template>
 <script lang="ts">
 import { computed, defineComponent, ref } from 'vue';
 import { useRouter } from '../src/router';
 import { MutationTypes, useStore } from './store';
+import GlobalToast from './components/GlobalToast.vue';
 
 export default defineComponent({
+  components: { GlobalToast },
   setup() {
     const store = useStore();
     const router = useRouter();

@@ -131,15 +131,13 @@ export default defineComponent({
       return otherHaikuList.value;
     });
 
-    const getHaikuList = (): void => {
-      axios
-        .get('/api/haikus/')
-        .then((req) => {
-          state.haikuList = req.data;
-        })
-        .catch((err) => {
-          console.error(err);
-        });
+    const getHaikuList = async (): Promise<void> => {
+      try {
+        const req = await axios.get('/api/haikus/');
+        state.haikuList = req.data;
+      } catch (err) {
+        console.error(err);
+      }
     };
 
     onMounted(() => {

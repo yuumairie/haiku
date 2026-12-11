@@ -91,6 +91,20 @@ describe('Post.vue', () => {
 
     expect(wrapper.find('.char-count').text()).toBe('50 / 50');
   });
+
+  it('投函に失敗した場合、エラーメッセージを表示する(異常系)', async () => {
+    mockedAxios.post.mockRejectedValue({
+      response: { status: 400, data: { content: ['句の形式が正しくありません。'] } },
+    });
+    const wrapper = mount(Post);
+
+    await wrapper.find('textarea').setValue('失敗する句');
+    await wrapper.find('.post-button').trigger('click');
+    await flushPromisesOnce();
+
+    expect(wrapper.find('.error-message').text()).toBe('content: 句の形式が正しくありません。');
+    expect(push).not.toHaveBeenCalled();
+  });
 });
 
 function flushPromisesOnce(): Promise<void> {

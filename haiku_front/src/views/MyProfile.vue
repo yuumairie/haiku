@@ -45,6 +45,13 @@
 import { defineComponent, onMounted, reactive, computed } from 'vue';
 import axios from 'axios';
 import { useStore } from '../store';
+import { ApiError, extractErrorMessage } from '../utils/errorMessage';
+
+// APIのフィールド名 -> 画面表示用ラベル
+const fieldLabels: Record<string, string> = {
+  username: '表示名',
+  img: '画像',
+};
 
 // バックエンド（Profile.imgのvalidate_avatar_size）と同じ上限に揃える
 const MAX_AVATAR_SIZE_MB = 5;
@@ -79,32 +86,28 @@ export default defineComponent({
     });
 
     //ログイン中の自分自身の表示名（username）を取得する
-    const getMe = (): void => {
-      axios
-        .get('/api/me/', { headers: authHeaders() })
-        .then((req) => {
-          state.username = req.data.username || '';
-        })
-        .catch((err) => {
-          console.error(err);
-        });
+    const getMe = async (): Promise<void> => {
+      try {
+        const req = await axios.get('/api/me/', { headers: authHeaders() });
+        state.username = req.data.username || '';
+      } catch (err) {
+        console.error(err);
+      }
     };
 
     //自分のプロフィール（画像など）を取得する。まだ作成していない場合は何も無い
-    const getProfile = (): void => {
-      axios
-        .get('/api/profiles/', {
+    const getProfile = async (): Promise<void> => {
+      try {
+        const req = await axios.get('/api/profiles/', {
           params: { userProfile: store.getters.getUserId },
-        })
-        .then((req) => {
-          if (req.data.length) {
-            state.profileId = req.data[0].id;
-            state.avatarPreview = req.data[0].img || '';
-          }
-        })
-        .catch((err) => {
-          console.error(err);
         });
+        if (req.data.length) {
+          state.profileId = req.data[0].id;
+          state.avatarPreview = req.data[0].img || '';
+        }
+      } catch (err) {
+        console.error(err);
+      }
     };
 
     onMounted(() => {
@@ -132,20 +135,18 @@ export default defineComponent({
     };
 
     //表示名（username）を更新する
-    const saveUsername = (): Promise<void> => {
-      return axios
-        .patch(
-          '/api/me/',
-          { username: state.username.trim() },
-          { headers: { 'Content-Type': 'application/json', ...authHeaders() } }
-        )
-        .then(() => undefined);
+    const saveUsername = async (): Promise<void> => {
+      await axios.patch(
+        '/api/me/',
+        { username: state.username.trim() },
+        { headers: { 'Content-Type': 'application/json', ...authHeaders() } }
+      );
     };
 
     //画像を保存する（プロフィール未作成なら新規作成、作成済みなら更新）
-    const saveAvatar = (): Promise<void> => {
+    const saveAvatar = async (): Promise<void> => {
       if (!state.avatarFile) {
-        return Promise.resolve();
+        return;
       }
       const formData = new FormData();
       formData.append('img', state.avatarFile);
@@ -153,19 +154,17 @@ export default defineComponent({
         'Content-Type': 'multipart/form-data',
         ...authHeaders(),
       };
-      const request = state.profileId
-        ? axios.patch(`/api/profiles/${state.profileId}/`, formData, { headers })
-        : axios.post('/api/profiles/', formData, { headers });
+      const req = state.profileId
+        ? await axios.patch(`/api/profiles/${state.profileId}/`, formData, { headers })
+        : await axios.post('/api/profiles/', formData, { headers });
 
-      return request.then((req) => {
-        state.profileId = req.data.id;
-        state.avatarPreview = req.data.img || state.avatarPreview;
-        state.avatarFile = null;
-      });
+      state.profileId = req.data.id;
+      state.avatarPreview = req.data.img || state.avatarPreview;
+      state.avatarFile = null;
     };
 
     //保存（表示名・画像をまとめて保存する）
-    const save = (): void => {
+    const save = async (): Promise<void> => {
       if (!state.username.trim()) {
         return;
       }
@@ -173,25 +172,16 @@ export default defineComponent({
       state.errorMessage = '';
       state.successMessage = '';
 
-      saveUsername()
-        .then(() => saveAvatar())
-        .then(() => {
-          state.successMessage = '保存しました。';
-        })
-        .catch((err) => {
-          const data = err.response && err.response.data;
-          const firstMessage =
-            data && typeof data === 'object'
-              ? (Object.values(data)[0] as unknown)
-              : undefined;
-          state.errorMessage = Array.isArray(firstMessage)
-            ? String(firstMessage[0])
-            : '保存に失敗しました。';
-          console.error(err);
-        })
-        .finally(() => {
-          state.saving = false;
-        });
+      try {
+        await saveUsername();
+        await saveAvatar();
+        state.successMessage = '保存しました。';
+      } catch (err) {
+        state.errorMessage = extractErrorMessage(err as ApiError, fieldLabels, '保存に失敗しました。');
+        console.error(err);
+      } finally {
+        state.saving = false;
+      }
     };
 
     return { state, initial, onAvatarChange, save, MAX_AVATAR_SIZE_MB };

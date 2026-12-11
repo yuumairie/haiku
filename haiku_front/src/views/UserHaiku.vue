@@ -82,70 +82,66 @@ export default defineComponent({
       return 'このユーザ';
     });
 
-    const getHaikuList = (): void => {
-      axios
-        .get('/api/haikus/', { params: { userPost: targetUserId.value } })
-        .then((req) => {
-          state.haikuList = req.data;
-        })
-        .catch((err) => {
-          console.error(err);
-        });
+    const getHaikuList = async (): Promise<void> => {
+      try {
+        const req = await axios.get('/api/haikus/', { params: { userPost: targetUserId.value } });
+        state.haikuList = req.data;
+      } catch (err) {
+        console.error(err);
+      }
     };
 
     //フォロワー数と、自分がすでにフォローしているかどうかを取得する
-    const getFollowState = (): void => {
-      axios
-        .get('/api/follows/', { params: { following: targetUserId.value } })
-        .then((req) => {
-          state.followerCount = req.data.length;
-          if (jwt.value) {
-            const myFollow = req.data.find(
-              (follow: FollowModel) =>
-                String(follow.follower.id) === String(store.getters.getUserId)
-            );
-            state.isFollowing = Boolean(myFollow);
-            state.followId = myFollow ? myFollow.id : 0;
-          }
-        })
-        .catch((err) => {
-          console.error(err);
-        });
+    const getFollowState = async (): Promise<void> => {
+      try {
+        const req = await axios.get('/api/follows/', { params: { following: targetUserId.value } });
+        state.followerCount = req.data.length;
+        if (jwt.value) {
+          const myFollow = req.data.find(
+            (follow: FollowModel) =>
+              String(follow.follower.id) === String(store.getters.getUserId)
+          );
+          state.isFollowing = Boolean(myFollow);
+          state.followId = myFollow ? myFollow.id : 0;
+        }
+      } catch (err) {
+        console.error(err);
+      }
     };
 
     //フォロー・フォロー解除を切り替える。
     //ホーム画面の「購読中」タブなどが参照する、ログイン中ユーザ全体の
     //フォロー一覧（Vuexストア）もここで更新しておかないと、一覧画面に
     //戻った時にフォロー結果が反映されない
-    const toggleFollow = (): void => {
+    const toggleFollow = async (): Promise<void> => {
       const headers = {
         'Content-Type': 'application/json',
         Authorization: `JWT ${jwt.value}`,
       };
       if (state.isFollowing) {
-        axios
-          .delete(`/api/follows/${state.followId}/`, { headers: headers })
-          .then(() => {
-            state.isFollowing = false;
-            state.followId = 0;
-            state.followerCount -= 1;
-            store.dispatch(ActionTypes.FOLLOW_LIST);
-          })
-          .catch((err) => {
-            console.error(err);
-          });
+        try {
+          await axios.delete(`/api/follows/${state.followId}/`, { headers: headers });
+          state.isFollowing = false;
+          state.followId = 0;
+          state.followerCount -= 1;
+          store.dispatch(ActionTypes.FOLLOW_LIST);
+        } catch (err) {
+          console.error(err);
+        }
       } else {
-        axios
-          .post('/api/follows/', { following: targetUserId.value }, { headers: headers })
-          .then((req) => {
-            state.isFollowing = true;
-            state.followId = req.data.id;
-            state.followerCount += 1;
-            store.dispatch(ActionTypes.FOLLOW_LIST);
-          })
-          .catch((err) => {
-            console.error(err);
-          });
+        try {
+          const req = await axios.post(
+            '/api/follows/',
+            { following: targetUserId.value },
+            { headers: headers }
+          );
+          state.isFollowing = true;
+          state.followId = req.data.id;
+          state.followerCount += 1;
+          store.dispatch(ActionTypes.FOLLOW_LIST);
+        } catch (err) {
+          console.error(err);
+        }
       }
     };
 

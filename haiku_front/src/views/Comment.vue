@@ -58,7 +58,7 @@ export default defineComponent({
     };
 
     //コメントを投稿する
-    const submit = () => {
+    const submit = async () => {
       if (!state.text.trim()) {
         return;
       }
@@ -70,17 +70,15 @@ export default defineComponent({
         'Content-Type': 'application/json',
         Authorization: `JWT ${jwt.value}`,
       };
-      axios
-        .post('/api/comments/', data, { headers: headers })
-        .then(() => {
-          router.push({
-            path: `/detail/${haikuId}`,
-            query: { from: listFrom.value },
-          });
-        })
-        .catch((err) => {
-          console.error(err);
+      try {
+        await axios.post('/api/comments/', data, { headers: headers });
+        router.push({
+          path: `/detail/${haikuId}`,
+          query: { from: listFrom.value },
         });
+      } catch (err) {
+        console.error(err);
+      }
     };
 
     return { state, goBack, submit, listFrom };
