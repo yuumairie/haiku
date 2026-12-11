@@ -133,17 +133,13 @@ export default defineComponent({
     //フォロー・フォロー解除を切り替える
     const toggleFollow = async (): Promise<void> => {
       const targetId = state.haiku.userPost.id;
-      const headers = {
-        'Content-Type': 'application/json',
-        Authorization: `JWT ${jwt.value}`,
-      };
       if (isFollowing.value) {
         const follow = followList.value.find((f) => f.following.id === targetId);
         if (!follow) {
           return;
         }
         try {
-          await axios.delete(`/api/follows/${follow.id}/`, { headers: headers });
+          await axios.delete(`/api/follows/${follow.id}/`);
           store.dispatch(ActionTypes.FOLLOW_LIST);
         } catch (err) {
           // ユーザーへの通知は共通のaxiosインターセプタ(main.ts)が行う
@@ -153,7 +149,7 @@ export default defineComponent({
         }
       } else {
         try {
-          await axios.post('/api/follows/', { following: targetId }, { headers: headers });
+          await axios.post('/api/follows/', { following: targetId });
           store.dispatch(ActionTypes.FOLLOW_LIST);
         } catch (err) {
           // ユーザーへの通知は共通のaxiosインターセプタ(main.ts)が行う
@@ -230,14 +226,8 @@ export default defineComponent({
       if (!window.confirm('この句を削除しますか？')) {
         return;
       }
-      const headers = {
-        'Content-Type': 'application/json',
-        Authorization: `JWT ${jwt.value}`,
-      };
       try {
-        await axios.delete(`/api/haikus/${router.currentRoute.value.params.id}/`, {
-          headers: headers,
-        });
+        await axios.delete(`/api/haikus/${router.currentRoute.value.params.id}/`);
         router.push('/home');
       } catch (err) {
         // ユーザーへの通知は共通のaxiosインターセプタ(main.ts)が行う

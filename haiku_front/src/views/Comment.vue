@@ -25,22 +25,16 @@
 <script lang="ts">
 import { defineComponent, reactive, computed } from 'vue';
 import axios from 'axios';
-import { useStore } from '../store';
 import { useRouter } from '../router';
 
 export default defineComponent({
   name: 'comment',
   setup() {
-    const store = useStore();
     const router = useRouter();
     const haikuId = router.currentRoute.value.params.id;
 
     const state = reactive({
       text: '',
-    });
-
-    const jwt = computed(() => {
-      return store.getters.getToken;
     });
 
     //どの一覧画面（home/mine）から来たか。クエリパラメータに無ければhome扱い。
@@ -66,12 +60,8 @@ export default defineComponent({
         text: state.text,
         post: haikuId,
       };
-      const headers = {
-        'Content-Type': 'application/json',
-        Authorization: `JWT ${jwt.value}`,
-      };
       try {
-        await axios.post('/api/comments/', data, { headers: headers });
+        await axios.post('/api/comments/', data);
         router.push({
           path: `/detail/${haikuId}`,
           query: { from: listFrom.value },

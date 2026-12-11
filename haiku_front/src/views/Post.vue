@@ -58,7 +58,6 @@
 
 <script lang="ts">
 import { defineComponent, reactive, computed } from 'vue';
-import { useStore } from '../store';
 import { useRouter } from '../router';
 import axios from 'axios';
 import { ApiError, extractErrorMessage } from '../utils/errorMessage';
@@ -93,18 +92,12 @@ const limitContent = (text: string): string => {
 
 export default defineComponent({
   setup() {
-    const store = useStore();
     const router = useRouter();
     const state = reactive({
       haikuContent: '',
       // 公開範囲。チェックを入れると自分だけに表示される（非公開）
       isPrivate: false,
       errorMessage: '',
-    });
-
-    //JWT
-    const jwt = computed(() => {
-      return store.getters.getToken;
     });
 
     //入力文字数（句のボリューム表示用）
@@ -148,15 +141,9 @@ export default defineComponent({
         content: state.haikuContent,
         isPublic: !state.isPrivate,
       };
-      const headers = {
-        'Content-Type': 'application/json',
-        Authorization: `JWT ${jwt.value}`,
-      };
 
       try {
-        const req = await axios.post('/api/haikus/', data, {
-          headers: headers,
-        });
+        const req = await axios.post('/api/haikus/', data);
         router.push(`/detail/${req.data.id}`);
       } catch (err) {
         state.errorMessage = extractErrorMessage(err as ApiError, {}, '投稿に失敗しました。');

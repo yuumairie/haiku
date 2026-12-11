@@ -72,14 +72,6 @@ export default defineComponent({
       successMessage: '',
     });
 
-    const jwt = computed(() => {
-      return store.getters.getToken;
-    });
-
-    const authHeaders = () => ({
-      Authorization: `JWT ${jwt.value}`,
-    });
-
     //表示名が未取得の間、アバター未設定時のプレースホルダに表示する頭文字
     const initial = computed(() => {
       return state.username ? state.username.charAt(0) : '?';
@@ -88,7 +80,7 @@ export default defineComponent({
     //ログイン中の自分自身の表示名（username）を取得する
     const getMe = async (): Promise<void> => {
       try {
-        const req = await axios.get('/api/me/', { headers: authHeaders() });
+        const req = await axios.get('/api/me/');
         state.username = req.data.username || '';
       } catch (err) {
         console.error(err);
@@ -136,10 +128,12 @@ export default defineComponent({
 
     //表示名（username）を更新する
     const saveUsername = async (): Promise<void> => {
+      // Authorizationヘッダーは共通のリクエストインターセプタ(main.ts)が自動的に
+      // 付与するため、ここではJSONボディである旨だけ指定する
       await axios.patch(
         '/api/me/',
         { username: state.username.trim() },
-        { headers: { 'Content-Type': 'application/json', ...authHeaders() } }
+        { headers: { 'Content-Type': 'application/json' } }
       );
     };
 
@@ -152,7 +146,6 @@ export default defineComponent({
       formData.append('img', state.avatarFile);
       const headers = {
         'Content-Type': 'multipart/form-data',
-        ...authHeaders(),
       };
       const req = state.profileId
         ? await axios.patch(`/api/profiles/${state.profileId}/`, formData, { headers })

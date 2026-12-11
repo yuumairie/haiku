@@ -20,9 +20,36 @@ axios.defaults.baseURL = process.env.VUE_APP_API_BASE_URL !== undefined
   ? process.env.VUE_APP_API_BASE_URL
   : 'http://localhost:8000';
 
+// ログイン・リフレッシュのエンドポイント自体は、「アクセストークン」を使う
+// 認証の対象外。これらにAuthorizationヘッダーを付けてしまうと、
+// (1)ログイン: 別アカウントで再ログインする際などに古い(無効な)トークンが
+//    付いた状態になり得る
+// (2)リフレッシュ: 呼ばれるのはまさに「アクセストークンが期限切れの時」
+//    なので、ほぼ確実に無効なトークンが付くことになる
+// のどちらも、DRF側の認証処理がAuthorizationヘッダーの時点で401を返して
+// しまい、リクエストの中身(ログイン情報・リフレッシュトークン)を見る前に
+// 弾かれてしまう。そのため、この2エンドポイントだけは常に除外する。
+const AUTH_ENDPOINTS = ['/authen/jwt/create', '/authen/jwt/refresh'];
+const isAuthEndpoint = (url: unknown): boolean =>
+  typeof url === 'string' && AUTH_ENDPOINTS.some((path) => url.includes(path));
+
 // フロント側はcamelCaseに統一する。バックエンド(snake_case)との変換は
-// ここで一括して行うので、各画面のコードではsnake_caseを書かなくてよい。
+// ここで一括して行うので、各画面のコードではsnake_case/Authorizationヘッダーを
+// 書かなくてよい。
 // アバター画像のアップロードで使うFormDataはキー変換の対象外にする。
+//
+// 以前は各画面・store側で「headers: { Authorization: \`JWT ${jwt}\` }」を
+// 個別に組み立てていたため、
+//  - 画面ごとにコピペしていて共通化されていない
+//  - しかもGET(一覧・詳細取得)の多くでは付け忘れていた
+// という2つの問題があった。後者は実害があり、例えば非公開(is_public=false)の
+// 句は投稿者本人だけに見せる仕様(HaikuViewSet.get_queryset)なのに、
+// 「我が句」一覧や句の詳細画面のGETリクエストにAuthorizationが付いて
+// いなかったため、自分の非公開句が自分からも見えない(一覧に出ない/詳細が
+// 404になる)不具合になっていた。
+// ここでリクエスト共通処理としてAuthorizationを必ず付与するようにし、
+// 画面側で個別に組み立てる必要をなくす(ログイン・リフレッシュ自体は上の
+// isAuthEndpointで除外)。
 axios.interceptors.request.use((config) => {
   if (config.data && !(config.data instanceof FormData)) {
     config.data = toSnakeCase(config.data);
@@ -30,18 +57,11 @@ axios.interceptors.request.use((config) => {
   if (config.params) {
     config.params = toSnakeCase(config.params);
   }
+  if (store.state.jwt && config.headers && !isAuthEndpoint(config.url)) {
+    config.headers.Authorization = `JWT ${store.state.jwt}`;
+  }
   return config;
 });
-
-// ログイン・リフレッシュのエンドポイント自体が返す401は、「アクセストークン
-// が切れた」のではなく「ログインの認証情報自体が誤っていた/リフレッシュ
-// トークンが無効だった」ことを意味する。これらは呼び出し元(Login.vue等)が
-// 個別に表示するので、下の自動リフレッシュ・自動ログアウト処理の対象外にする
-// (対象にしてしまうと、パスワード間違いのたびに「セッションが切れました」が
-// 重ねて表示されたり、リフレッシュ処理が無限ループしかねない)。
-const AUTH_ENDPOINTS = ['/authen/jwt/create', '/authen/jwt/refresh'];
-const isAuthEndpoint = (url: unknown): boolean =>
-  typeof url === 'string' && AUTH_ENDPOINTS.some((path) => url.includes(path));
 
 // 複数のリクエストがほぼ同時にアクセストークン切れ(401)になった場合でも、
 // リフレッシュ要求が1回だけ飛ぶように、進行中のリフレッシュをここで共有する。

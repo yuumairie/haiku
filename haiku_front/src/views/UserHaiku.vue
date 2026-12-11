@@ -114,13 +114,9 @@ export default defineComponent({
     //フォロー一覧（Vuexストア）もここで更新しておかないと、一覧画面に
     //戻った時にフォロー結果が反映されない
     const toggleFollow = async (): Promise<void> => {
-      const headers = {
-        'Content-Type': 'application/json',
-        Authorization: `JWT ${jwt.value}`,
-      };
       if (state.isFollowing) {
         try {
-          await axios.delete(`/api/follows/${state.followId}/`, { headers: headers });
+          await axios.delete(`/api/follows/${state.followId}/`);
           state.isFollowing = false;
           state.followId = 0;
           state.followerCount -= 1;
@@ -130,11 +126,7 @@ export default defineComponent({
         }
       } else {
         try {
-          const req = await axios.post(
-            '/api/follows/',
-            { following: targetUserId.value },
-            { headers: headers }
-          );
+          const req = await axios.post('/api/follows/', { following: targetUserId.value });
           state.isFollowing = true;
           state.followId = req.data.id;
           state.followerCount += 1;

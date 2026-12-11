@@ -257,17 +257,14 @@ export const actions: ActionTree<State, State> & Actions = {
   // の両方から呼ばれる共通処理。トークンが無効・期限切れの場合はログイン
   // 状態をクリアする。
   async [ActionTypes.FETCH_SESSION]({ commit }) {
-    const headers = {
-      'Content-Type': 'application/json',
-      Authorization: `JWT ${state.jwt}`,
-    };
+    // Authorizationヘッダーはaxiosの共通リクエストインターセプタ(main.ts)が
+    // store.state.jwtを見て自動的に付与するため、ここで組み立てる必要はない。
     try {
-      const res = await axios.get('/api/myprofile/', { headers: headers });
+      const res = await axios.get('/api/myprofile/');
       const userId = res.data[0].id;
       commit(MutationTypes.SET_USER_ID, userId);
       try {
         const followRes = await axios.get('/api/follows/', {
-          headers: headers,
           params: { follower: userId },
         });
         commit(MutationTypes.FOLLOW_LIST, followRes.data);
@@ -283,14 +280,8 @@ export const actions: ActionTree<State, State> & Actions = {
 
   // good action
   async [ActionTypes.GOOD]({ commit }) {
-    const headers = {
-      'Content-Type': 'application/json',
-      Authorization: `JWT ${state.jwt}`,
-    };
     try {
-      const res = await axios.get('/api/goods/', {
-        headers: headers,
-      });
+      const res = await axios.get('/api/goods/');
       commit(MutationTypes.GOOD, res.data);
     } catch (err) {
       console.error(err);
@@ -299,13 +290,8 @@ export const actions: ActionTree<State, State> & Actions = {
 
   // follow list action（フォロー・フォロー解除のたびに最新化する）
   async [ActionTypes.FOLLOW_LIST]({ commit }) {
-    const headers = {
-      'Content-Type': 'application/json',
-      Authorization: `JWT ${state.jwt}`,
-    };
     try {
       const res = await axios.get('/api/follows/', {
-        headers: headers,
         params: { follower: state.userId },
       });
       commit(MutationTypes.FOLLOW_LIST, res.data);

@@ -164,15 +164,9 @@ export default defineComponent({
         user: state.userId,
         haiku: id,
       };
-      const headers = {
-        'Content-Type': 'application/json',
-        Authorization: `JWT ${store.getters.getToken}`,
-      };
       if (isGood) {
         try {
-          await axios.post('/api/goods/', data, {
-            headers: headers,
-          });
+          await axios.post('/api/goods/', data);
           //ユーザのいいね一覧取得
           store.dispatch(ActionTypes.GOOD);
           emit('get-haiku-list');
@@ -181,9 +175,7 @@ export default defineComponent({
         }
       } else {
         try {
-          await axios.delete(`/api/goods/${getMyGood(state.userId, id)}/`, {
-            headers: headers,
-          });
+          await axios.delete(`/api/goods/${getMyGood(state.userId, id)}/`);
           //ユーザのいいね一覧取得
           store.dispatch(ActionTypes.GOOD);
           emit('get-haiku-list');

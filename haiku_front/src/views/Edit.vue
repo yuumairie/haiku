@@ -83,7 +83,6 @@
 
 <script lang="ts">
 import { defineComponent, reactive, computed, onMounted } from 'vue';
-import { useStore } from '../store';
 import { useRouter } from '../router';
 import axios from 'axios';
 import { ApiError, extractFieldError } from '../utils/errorMessage';
@@ -119,7 +118,6 @@ const limitContent = (text: string): string => {
 
 export default defineComponent({
   setup() {
-    const store = useStore();
     const router = useRouter();
     const state = reactive({
       haikuContent: '',
@@ -129,11 +127,6 @@ export default defineComponent({
       kigoError: '',
       // 公開範囲。チェックを入れると自分だけに表示される（非公開）
       isPrivate: false,
-    });
-
-    //JWT
-    const jwt = computed(() => {
-      return store.getters.getToken;
     });
 
     //どの一覧画面（home/mine）から来たか。クエリパラメータに無ければhome扱い。
@@ -205,14 +198,11 @@ export default defineComponent({
         season: state.season || null,
         isPublic: !state.isPrivate,
       };
-      const headers = {
-        'Content-Type': 'application/json',
-        Authorization: `JWT ${jwt.value}`,
-      };
-
       try {
+        // Authorizationヘッダーは共通のリクエストインターセプタ(main.ts)が
+        // 自動的に付与するため、ここではJSONボディである旨だけ指定する
         await axios.patch(`/api/haikus/${router.currentRoute.value.params.id}/`, data, {
-          headers: headers,
+          headers: { 'Content-Type': 'application/json' },
         });
         router.push({
           path: `/detail/${router.currentRoute.value.params.id}`,
@@ -224,7 +214,7 @@ export default defineComponent({
         console.error(err);
       }
     };
-    return { state, update, jwt, contentLength, onInput, textareaStyle, goBack, listFrom };
+    return { state, update, contentLength, onInput, textareaStyle, goBack, listFrom };
   },
 });
 </script>

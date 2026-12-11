@@ -12,12 +12,6 @@ vi.mock('@/router', () => ({
   }),
 }));
 
-vi.mock('@/store', () => ({
-  useStore: () => ({
-    getters: { getToken: 'dummy-token' },
-  }),
-}));
-
 vi.mock('axios', () => ({
   default: {
     get: vi.fn(),
@@ -46,13 +40,14 @@ describe('Post.vue', () => {
     await wrapper.find('.post-button').trigger('click');
     await flushPromisesOnce();
 
-    expect(mockedAxios.post).toHaveBeenCalledWith(
-      '/api/haikus/',
-      { content: '古池や蛙飛び込む水の音', isPublic: true },
-      expect.objectContaining({
-        headers: expect.objectContaining({ Authorization: 'JWT dummy-token' }),
-      }),
-    );
+    // Authorizationヘッダーは画面側では組み立てず、axiosの共通リクエスト
+    // インターセプタ(main.ts)が付与する作りに変更した。このテストはaxios
+    // 自体をモックしておりmain.tsのインターセプタは経由しないため、ここでは
+    // 送信内容(本文)だけを検証する。
+    expect(mockedAxios.post).toHaveBeenCalledWith('/api/haikus/', {
+      content: '古池や蛙飛び込む水の音',
+      isPublic: true,
+    });
     expect(push).toHaveBeenCalledWith('/detail/123');
   });
 
@@ -65,11 +60,10 @@ describe('Post.vue', () => {
     await wrapper.find('.post-button').trigger('click');
     await flushPromisesOnce();
 
-    expect(mockedAxios.post).toHaveBeenCalledWith(
-      '/api/haikus/',
-      { content: '非公開の句', isPublic: false },
-      expect.anything(),
-    );
+    expect(mockedAxios.post).toHaveBeenCalledWith('/api/haikus/', {
+      content: '非公開の句',
+      isPublic: false,
+    });
   });
 
   it('空の句の場合、投函ボタンは無効化され送信されない(異常系)', async () => {
