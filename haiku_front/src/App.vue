@@ -69,7 +69,7 @@ export default defineComponent({
     const logout = () => {
       store.commit(MutationTypes.LOGOUT);
       isMenuOpen.value = false;
-      router.push('/home');
+      router.push('/login');
     };
 
     return { goToHome, logout, jwt, isMenuOpen };
