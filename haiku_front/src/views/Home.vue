@@ -171,6 +171,14 @@ export default defineComponent({
 
 .home {
   min-height: calc(100vh - 150px);
+  /* .contentがflexboxのcolumnレイアウトになっており、このページの
+     ルート要素はその直接の子要素(router-viewで描画される)。
+     min-heightだけだと、フッターが margin-top: auto で下に押し
+     やられた分だけ隙間ができ、そこは.contentの背景(白)がその
+     まま見えてしまう。flex: 1 1 autoにして、残りの縦方向の
+     スペースをこのページ自身が埋めるようにすることで、背景の
+     グラデーションがフッターの直前まで途切れず続くようにする。 */
+  flex: 1 1 auto;
   padding: 0 24px 60px;
   background: linear-gradient(180deg, #fbf8f0 0%, #f3ecd9 100%);
   font-family: 'Shippori Mincho', serif;
