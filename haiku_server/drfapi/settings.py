@@ -135,7 +135,10 @@ SIMPLE_JWT = {
 # コードせずここで一箇所にまとめている。
 OPENAI_API_KEY = os.environ.get('OPENAI_API_KEY', '')
 OPENAI_EMBEDDING_MODEL = os.environ.get('OPENAI_EMBEDDING_MODEL', 'text-embedding-3-small')
-OPENAI_CRITIQUE_MODEL = os.environ.get('OPENAI_CRITIQUE_MODEL', 'gpt-4o-mini')
+# 2026年12月時点、gpt-4o-miniはdeprecated(2027年1月14日にshutdown予定、
+# 後継はgpt-6-luna)のため、既定値をgpt-6-lunaに変更している。
+# https://platform.openai.com/docs/deprecations で最新の状況を確認してください。
+OPENAI_CRITIQUE_MODEL = os.environ.get('OPENAI_CRITIQUE_MODEL', 'gpt-6-luna')
 
 # 添削機能(/api/critique/)の、全ユーザー合計の1日あたりの利用回数の上限。
 # OpenAI APIの呼び出し課金を抑えるため既定は3回。CritiqueDailyUsageモデルで

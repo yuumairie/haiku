@@ -26,8 +26,10 @@ OPENAI_API_BASE = 'https://api.openai.com/v1'
 
 # コスト優先(個人開発・低コスト重視の方針に合わせる)の既定モデル。
 # 必要なら環境変数ではなくsettings.py側で上書きできるようにしてある。
+# (実際に使われる既定値はsettings.OPENAI_CRITIQUE_MODEL/OPENAI_EMBEDDING_MODEL
+#  側。ここでの値はそちらが万一未定義の場合だけのフォールバック)
 DEFAULT_EMBEDDING_MODEL = 'text-embedding-3-small'
-DEFAULT_CHAT_MODEL = 'gpt-4o-mini'
+DEFAULT_CHAT_MODEL = 'gpt-6-luna'
 
 # 参考例として一度に提示する件数
 DEFAULT_TOP_K = 4
