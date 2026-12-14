@@ -86,7 +86,14 @@ export const extractFieldError = (err: ApiError, field: string, fallback: string
   return messages.length > 0 ? messages[0] : fallback;
 };
 
-export type ApiErrorCategory = 'network' | 'auth' | 'permission' | 'validation' | 'server' | 'unknown';
+export type ApiErrorCategory =
+  | 'network'
+  | 'auth'
+  | 'permission'
+  | 'validation'
+  | 'rate_limit'
+  | 'server'
+  | 'unknown';
 
 /**
  * axiosの共通レスポンスインターセプタで使う、エラーの大まかな分類。
@@ -95,6 +102,9 @@ export type ApiErrorCategory = 'network' | 'auth' | 'permission' | 'validation' 
  * - permission: 403。権限不足
  * - validation: 400/422。入力内容の不備で、どのフィールドのエラーかを
  *   画面ごとに表示したいため、共通トーストでは出さず各画面のcatch()に委ねる
+ * - rate_limit: 429。利用回数の上限に達した場合(例: /api/critique/の
+ *   1日あたりの上限)。サーバーが返すdetailの文言をそのまま見せたいため
+ *   他のエラーと区別する
  * - server: 500番台。こちら側(サーバー)の不具合
  * - unknown: 上記以外(404など)。ひとまずserverと同様の共通エラー扱いにする
  */
@@ -111,6 +121,9 @@ export const classifyApiError = (err: ApiError): ApiErrorCategory => {
   }
   if (status === 400 || status === 422) {
     return 'validation';
+  }
+  if (status === 429) {
+    return 'rate_limit';
   }
   if (status >= 500) {
     return 'server';

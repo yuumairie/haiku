@@ -30,9 +30,27 @@
     >
       {{ isFollowing ? '購読中' : '+読者になる' }}
     </div>
-    <div>
-      <button @click="requestCritique()">先生へ添削依頼</button>
+    <div
+      v-if="state.critique || (jwt && state.haiku.userPost.id === userId)"
+      class="critique-section"
+    >
+      <!-- 添削結果は(添削を依頼した本人に限らず)誰でも閲覧できる。
+           依頼ボタンは、未添削かつ自分の句を見ている場合のみ表示する
+           (添削依頼自体はサーバー側でも投稿者本人のみに制限している)。 -->
+      <div v-if="state.critique" class="critique-result">
+        <div class="critique-title">AIによる添削</div>
+        <div class="critique-text">{{ state.critique }}</div>
+      </div>
+      <button
+        v-else
+        class="critique-button"
+        :disabled="state.critiqueLoading"
+        @click="requestCritique()"
+      >
+        {{ state.critiqueLoading ? '添削中…' : '先生へ添削依頼' }}
+      </button>
     </div>
+
     <div class="actions" v-if="state.haiku.userPost.id === userId">
       <div class="edit" @click="edit()">編集する</div>
       <div class="delete" @click="deleteHaiku()">削除する</div>
@@ -95,6 +113,9 @@ export default defineComponent({
         },
       } as HaikuModel,
       comments: [] as CommentModel[],
+      // AIによる添削(先生へ添削依頼)の結果。未依頼・依頼中はnull
+      critique: null as string | null,
+      critiqueLoading: false,
     });
     const jwt = computed(() => {
       return store.getters.getToken;
@@ -189,6 +210,8 @@ export default defineComponent({
           try {
             const req = await axios.get(`/api/haikus/${haikuId.value}/`);
             state.haiku = req.data;
+            // 既に添削済み(aiCritiqueが保存済み)なら、ボタンを出さずその場で表示する
+            state.critique = req.data.aiCritique || null;
           } catch (err) {
             // ユーザーへの通知は共通のaxiosインターセプタ(main.ts)が行う
             // (通信エラー・権限エラー・サーバーエラー等で共通トーストが表示される)ため、
@@ -206,7 +229,28 @@ export default defineComponent({
         query: { from: listFrom.value },
       });
     };
-    const requestCritique = () => {};
+    // AIによる添削を依頼する。/api/haikus/{id}/critique/は呼び出しのたびに
+    // OpenAI APIのコストが発生するため、ログイン済み(jwtがある)場合のみ
+    // ボタンを表示している(テンプレート側のv-if="jwt"、本来はバックエンド側の
+    // IsAuthenticatedが最終防波堤)。既に添削済みの場合はそもそもこの関数は
+    // 呼ばれない(テンプレート側でボタンの代わりに保存済みの結果を表示する)。
+    const requestCritique = async (): Promise<void> => {
+      state.critiqueLoading = true;
+      try {
+        // 句の内容はサーバー側(DBに保存済みのHaiku.content)から参照するため
+        // bodyは送らない。既に添削済みであれば、サーバー側がLLMを呼ばずに
+        // 保存済みの結果をそのまま返す。
+        const req = await axios.post(`/api/haikus/${state.haiku.id}/critique/`);
+        state.critique = req.data.critique;
+      } catch (err) {
+        // ユーザーへの通知は共通のaxiosインターセプタ(main.ts)が行う
+        // (通信エラー・権限エラー・サーバーエラー等で共通トーストが表示される)ため、
+        // ここではデバッグ用にconsole.errorするだけでよい。
+        console.error(err);
+      } finally {
+        state.critiqueLoading = false;
+      }
+    };
 
     //投稿者名をクリックしたらそのユーザのプロフィール（俳句一覧）画面へ遷移する
     const goToProfile = (): void => {
@@ -478,6 +522,61 @@ export default defineComponent({
   color: #6b3b2e;
   background: #efe9dd;
   border: 1px solid #d8c9a3;
+}
+
+.detail-page .critique-section {
+  margin-top: 18px;
+  width: 240px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.detail-page .critique-button {
+  font-family: inherit;
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: #6b3b2e;
+  background: #efe9dd;
+  border: 1px solid #d8c9a3;
+  border-radius: 999px;
+  padding: 5px 14px;
+  cursor: pointer;
+}
+
+.detail-page .critique-button:hover:not(:disabled) {
+  color: #9c2f24;
+  border-color: #9c2f24;
+}
+
+.detail-page .critique-button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.detail-page .critique-result {
+  margin-top: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  background-color: #fffdf6;
+  border: 1px solid #e3d9bd;
+  border-radius: 2px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.detail-page .critique-title {
+  margin-bottom: 4px;
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: #9c2f24;
+}
+
+.detail-page .critique-text {
+  display: block;
+  color: #2b2621;
+  white-space: pre-line;
+  word-break: break-all;
 }
 
 .detail-page .actions {

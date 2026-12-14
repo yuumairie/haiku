@@ -146,6 +146,18 @@ axios.interceptors.response.use(
       case 'permission':
         showError('この操作を行う権限がありません。');
         break;
+      case 'rate_limit': {
+        // サーバー側(views.CritiqueView等)が利用回数の上限超過時に
+        // 返すdetailには、具体的な上限回数等を含む分かりやすい文言が
+        // 入っているため、そのまま表示する。無い場合だけ汎用文言にする。
+        const detail = error.response?.data?.detail;
+        showError(
+          typeof detail === 'string'
+            ? detail
+            : '利用回数の上限に達しました。しばらくしてから再度お試しください。'
+        );
+        break;
+      }
       case 'validation':
         // 各画面のcatch()に委ねる(ここでは何もしない)
         break;

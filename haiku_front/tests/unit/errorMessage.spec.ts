@@ -87,6 +87,10 @@ describe('classifyApiError', () => {
     expect(classifyApiError({ response: { status: 422 } })).toBe('validation');
   });
 
+  it('429はrate_limitに分類する(正常系)', () => {
+    expect(classifyApiError({ response: { status: 429 } })).toBe('rate_limit');
+  });
+
   it('500番台はserverに分類する(正常系)', () => {
     expect(classifyApiError({ response: { status: 500 } })).toBe('server');
     expect(classifyApiError({ response: { status: 503 } })).toBe('server');

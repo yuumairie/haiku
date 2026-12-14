@@ -129,6 +129,10 @@ class Haiku(models.Model):
   )
   # 公開範囲。Falseの場合は投稿者本人以外には一覧・検索・詳細のいずれにも表示しない
   is_public = models.BooleanField(default=True)
+  # AIによる添削結果。一度生成したら保存しておき、次回以降は再生成せず
+  # 保存済みの結果をそのまま返す(OpenAI APIの呼び出しコスト削減のため)。
+  # 未添削の場合はNULL。
+  ai_critique = models.TextField(blank=True, null=True)
 
 
 class Comment(models.Model):
@@ -179,3 +183,63 @@ class Follow(models.Model):
             fields=['follower', 'following'], name='unique_follow'
         )
     ]
+
+
+# 添削のお手本としてLLMに提示する「原句 → 添削」のペア。
+# source='teacher'が実際に俳句の先生に添削してもらった本物のサンプル、
+# source='ai_generated'はそれを元にAI(ChatGPT等)に生成してもらった類似の
+# サンプルで、どちらも管理画面(/admin/)から手入力する想定
+# (Kigoモデルと同じく、メンテナンスはadminから行う)。
+CRITIQUE_SOURCE_CHOICES = (
+    ('teacher', '俳句の先生による添削(実例)'),
+    ('ai_generated', 'AIが生成した類似例'),
+)
+
+
+class CritiqueExample(models.Model):
+  original_text = models.CharField(max_length=52)
+  corrected_text = models.CharField(max_length=52)
+  # 添削の理由・ポイントの説明。必須ではないが、あるとLLMが
+  # 「なぜそう直すか」まで含めて添削の方針を真似しやすくなる
+  explanation = models.TextField(blank=True, default='')
+  source = models.CharField(max_length=20, choices=CRITIQUE_SOURCE_CHOICES)
+  # original_textをベクトル化したもの。JSON配列をdumpsした文字列として
+  # 保存する(JSONFieldではなくTextFieldにしているのは、Django標準の
+  # JSONFieldが使うMySQLのネイティブJSON型に依存せず、将来DBを変えても
+  # 困らないようにするため)。admin保存時にsave()内で自動計算を試みるが、
+  # OPENAI_API_KEY未設定・API呼び出し失敗時はNoneのまま保存され、
+  # 類似例検索の対象から除外されるだけで保存自体は失敗しない。
+  embedding = models.TextField(blank=True, null=True)
+  created_at = models.DateTimeField(auto_now_add=True)
+
+  def __str__(self):
+    return self.original_text
+
+  def save(self, *args, **kwargs):
+    if not self.embedding and self.original_text:
+      # 循環import(critique.py側がmodels.pyのCritiqueExampleを参照する)を
+      # 避けるため、ここでは関数内でimportする
+      from . import critique
+      import json
+      try:
+        self.embedding = json.dumps(critique.get_embedding(self.original_text))
+      except critique.CritiqueError as err:
+        # 添削データ自体の保存を失敗させたくないので、埋め込み計算の失敗は
+        # ログに残すだけにする。OPENAI_API_KEY未設定時のローカル開発や、
+        # 外部APIが一時的に不通の場合でもadmin保存はできるようにするため。
+        # (未計算分は後でrecompute_critique_embeddingsコマンドで一括計算できる)
+        print(f'[CritiqueExample.save] embedding計算に失敗: {err}')
+    super().save(*args, **kwargs)
+
+
+class CritiqueDailyUsage(models.Model):
+  # 添削依頼(/api/critique/)の、全ユーザー合計の1日あたりの利用回数を
+  # 記録するカウンタ。OpenAI APIの呼び出し課金が発生する機能のため、
+  # 1日の合計回数に上限を設けてコストを抑える(上限自体は
+  # settings.CRITIQUE_DAILY_LIMIT、既定3回。views.CritiqueViewから
+  # 日付ごとに1行だけ作ってcountを増減する)。
+  date = models.DateField(unique=True)
+  count = models.PositiveIntegerField(default=0)
+
+  def __str__(self):
+    return f'{self.date}: {self.count}回'

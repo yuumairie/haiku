@@ -1,12 +1,16 @@
-from django.db.models import Q
+from django.conf import settings
+from django.db import transaction
+from django.db.models import F, Q
 from django.shortcuts import render
+from django.utils import timezone
 from rest_framework.permissions import (
     IsAuthenticated,
     AllowAny,
     IsAuthenticatedOrReadOnly,
 )
 from rest_framework import generics
-from .models import Haiku, Profile, Comment, User, Good, Follow, Kigo
+from rest_framework.decorators import action
+from .models import Haiku, Profile, Comment, User, Good, Follow, Kigo, CritiqueDailyUsage
 from rest_framework import viewsets
 from . import serializers
 from .ownpermissions import (
@@ -15,6 +19,9 @@ from .ownpermissions import (
     CommentPermission,
     FollowPermission,
 )
+from rest_framework.response import Response
+from rest_framework import status
+from . import critique as critique_service
 
 
 class CreateUserView(generics.CreateAPIView):
@@ -148,6 +155,65 @@ class HaikuViewSet(viewsets.ModelViewSet):
     # 季語はクライアントの入力に関わらず、投稿内容からサーバー側で自動判定する
     kigo, season = _detect_kigo(serializer.validated_data.get('content', ''))
     serializer.save(userPost=self.request.user, kigo=kigo, season=season)
+
+  @action(detail=True, methods=['post'])
+  def critique(self, request, pk=None):
+    # permission_classesをここで上書きしていないため、クラス全体の
+    # (IsAuthenticatedOrReadOnly, HaikuPermission)がそのまま適用される。
+    # POSTは安全メソッドではないので、HaikuPermission.has_object_permission
+    # により投稿者本人以外は403になる(添削依頼は自分の句のみ)。
+    # また、get_object()はget_queryset()(非公開句のアクセス制御)を経由する
+    # ため、他人の非公開句を指定された場合は通常のretrieve等と同様に404になる。
+    haiku = self.get_object()
+
+    # 既に添削済みなら、LLMを呼び出さず保存済みの結果をそのまま返す
+    # (同じ句に何度もOpenAI APIの課金を発生させないため)。
+    if haiku.ai_critique:
+      return Response({'critique': haiku.ai_critique})
+
+    # コスト管理のため、全ユーザー合計で1日settings.CRITIQUE_DAILY_LIMIT回まで
+    # に制限する(ユーザー単位ではなく全体の合計である点に注意)。
+    # 「空きがあるか確認してから予約する」をUPDATE 1文(count__lt=上限の
+    # 条件付きUPDATE)でまとめて行うことで、ほぼ同時に複数リクエストが
+    # 来ても合計が上限を超えないようにしている
+    # (select_for_updateを使わないのは、SQLite(テスト環境)でサポートが
+    #  不安定なため。条件付きUPDATEはどのDBでも同じように動く)。
+    today = timezone.localdate()
+    with transaction.atomic():
+      CritiqueDailyUsage.objects.get_or_create(date=today)
+      reserved = CritiqueDailyUsage.objects.filter(
+          date=today, count__lt=settings.CRITIQUE_DAILY_LIMIT
+      ).update(count=F('count') + 1)
+
+    if not reserved:
+      return Response(
+          {
+              'detail': (
+                  f'本日の添削利用回数の上限(全ユーザー合計'
+                  f'{settings.CRITIQUE_DAILY_LIMIT}回)に達しました。'
+                  '日付が変わってから再度お試しください。'
+              )
+          },
+          status=status.HTTP_429_TOO_MANY_REQUESTS,
+      )
+
+    try:
+      critique_text = critique_service.generate_critique(haiku.content)
+    except critique_service.CritiqueError as err:
+      # 失敗した分まで1日の枠を消費させないよう、予約した分を1つ戻す
+      CritiqueDailyUsage.objects.filter(date=today, count__gt=0).update(
+          count=F('count') - 1
+      )
+      # OPENAI_API_KEY未設定・外部APIのネットワークエラー・レスポンス形式
+      # 異常などをまとめてここで502として返す。フロント(main.tsの共通
+      # インターセプタ)側はstatus>=500を「サーバーエラー」として共通の
+      # トーストを出す分類にしているため、画面個別のハンドリングは不要。
+      return Response({'detail': str(err)}, status=status.HTTP_502_BAD_GATEWAY)
+
+    haiku.ai_critique = critique_text
+    haiku.save(update_fields=['ai_critique'])
+
+    return Response({'critique': critique_text})
 
 
 class UserSearchView(generics.ListAPIView):

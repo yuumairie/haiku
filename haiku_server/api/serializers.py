@@ -136,8 +136,12 @@ class HaikuReadSerializer(serializers.ModelSerializer):
         'kigo',
         'season',
         'is_public',
+        'ai_critique',
     )
-    extra_kwargs = {'userPost': {'read_only': True}}
+    # ai_critiqueはHaikuViewSet.critique(カスタムaction)経由でのみ書き込む
+    # 想定で、通常の作成・更新(HaikuWriteSerializer)には含めていない。
+    # こちら(読み取り専用シリアライザ)でも読み取り専用にしておく。
+    extra_kwargs = {'userPost': {'read_only': True}, 'ai_critique': {'read_only': True}}
 
 
 class CommentSerializer(serializers.ModelSerializer):

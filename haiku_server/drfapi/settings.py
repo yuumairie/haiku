@@ -129,6 +129,19 @@ SIMPLE_JWT = {
   'ACCESS_TOKEN_LIFETIME': timedelta(minutes=60),
 }
 
+# AIによる俳句添削機能(api/critique.py)用。OpenAIのAPIキーは.envで設定する
+# (未設定の場合、添削機能はCritiqueErrorを返すだけで、それ以外の機能には
+# 影響しない)。モデル名もコストや精度の見直しがしやすいよう、ハード
+# コードせずここで一箇所にまとめている。
+OPENAI_API_KEY = os.environ.get('OPENAI_API_KEY', '')
+OPENAI_EMBEDDING_MODEL = os.environ.get('OPENAI_EMBEDDING_MODEL', 'text-embedding-3-small')
+OPENAI_CRITIQUE_MODEL = os.environ.get('OPENAI_CRITIQUE_MODEL', 'gpt-4o-mini')
+
+# 添削機能(/api/critique/)の、全ユーザー合計の1日あたりの利用回数の上限。
+# OpenAI APIの呼び出し課金を抑えるため既定は3回。CritiqueDailyUsageモデルで
+# 日付ごとに実利用回数をカウントし、views.CritiqueViewでこの値と比較する。
+CRITIQUE_DAILY_LIMIT = int(os.environ.get('CRITIQUE_DAILY_LIMIT', '3'))
+
 # Database
 # https://docs.djangoproject.com/en/3.1/ref/settings/#databases
 

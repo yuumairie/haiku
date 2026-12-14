@@ -17,6 +17,8 @@ export interface HaikuModel {
   kigo?: string | null;
   season?: string | null;
   isPublic?: boolean;
+  // 一度添削すると保存され、以後は再生成せずこの値をそのまま表示する
+  aiCritique?: string | null;
 }
 
 export interface GoodModel {
