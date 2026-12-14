@@ -43,6 +43,18 @@ class CritiqueError(Exception):
    views.py側で区別せず一律502として扱えるようにしている)"""
 
 
+def _error_detail(res):
+  """OpenAI APIのエラーレスポンスから、人間が読める理由を取り出す。
+  (requests.HTTPErrorの文字列表現は'400 Client Error: Bad Request for url: ...'
+   のようにステータスコードだけで、肝心の理由(どのパラメータが不正か等)が
+   含まれないため、原因調査のためにレスポンスボディの'error.message'を
+   別途取得する)"""
+  try:
+    return res.json()['error']['message']
+  except (ValueError, KeyError, TypeError):
+    return getattr(res, 'text', '')[:200] or f'HTTP {res.status_code}'
+
+
 def _api_key():
   api_key = getattr(settings, 'OPENAI_API_KEY', '')
   if not api_key:
@@ -71,6 +83,8 @@ def get_embedding(text):
     )
     res.raise_for_status()
     return res.json()['data'][0]['embedding']
+  except requests.HTTPError as err:
+    raise CritiqueError(f'埋め込みの取得に失敗しました: {_error_detail(res)}') from err
   except requests.RequestException as err:
     raise CritiqueError(f'埋め込みの取得に失敗しました: {err}') from err
   except (KeyError, IndexError, ValueError) as err:
@@ -149,11 +163,16 @@ def _chat_completion(messages):
     res = requests.post(
         f'{OPENAI_API_BASE}/chat/completions',
         headers=_headers(),
-        json={'model': model, 'messages': messages, 'temperature': 0.7},
+        # gpt-6-luna等の推論系モデルはtemperatureパラメータを受け付けず
+        # (指定すると400 Bad Requestになる)、常定値のまま使う必要があるため、
+        # temperatureは指定しない。
+        json={'model': model, 'messages': messages},
         timeout=REQUEST_TIMEOUT_SECONDS,
     )
     res.raise_for_status()
     return res.json()['choices'][0]['message']['content']
+  except requests.HTTPError as err:
+    raise CritiqueError(f'添削の生成に失敗しました: {_error_detail(res)}') from err
   except requests.RequestException as err:
     raise CritiqueError(f'添削の生成に失敗しました: {err}') from err
   except (KeyError, IndexError, ValueError) as err:
