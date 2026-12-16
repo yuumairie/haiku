@@ -42,7 +42,7 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, onMounted, reactive, computed } from 'vue';
+import { defineComponent, onMounted, reactive, computed, watch } from 'vue';
 import axios from 'axios';
 import { useStore } from '../store';
 import { ApiError, extractErrorMessage } from '../utils/errorMessage';
@@ -61,6 +61,15 @@ export default defineComponent({
   name: 'my-profile',
   setup() {
     const store = useStore();
+
+    // store.getters.getUserIdは、リロード直後はまだ0のままになっている瞬間がある
+    // (main.tsがdispatchするFETCH_SESSIONで実際のユーザIDを取得するのが非同期の
+    // ため、完了前にこの画面がmountされることがある)。そのタイミングでgetProfile()を
+    // 呼ぶと「user_profile=0」で絞り込まれてしまい該当プロフィールが1件もない扱いに
+    // なる(＝画像を登録済みでもプレースホルダのままになる不具合の原因だった)。
+    // userIdをcomputedにして監視し、0から実際のIDへ変わった(FETCH_SESSION完了)
+    // タイミングでも改めてgetProfile()を呼び直せるようにする。
+    const userId = computed(() => store.getters.getUserId);
 
     const state = reactive({
       username: '',
@@ -104,7 +113,19 @@ export default defineComponent({
 
     onMounted(() => {
       getMe();
-      getProfile();
+      // mount時点でFETCH_SESSIONが完了していない(userId.valueがまだ0)場合は
+      // ここでは呼ばず、下のwatchが実際のuserIdが確定した時点で呼び直す
+      if (userId.value) {
+        getProfile();
+      }
+    });
+
+    // リロード直後などでFETCH_SESSION完了(userId確定)がこの画面のmountより
+    // 後になった場合に、確定したタイミングで改めてプロフィールを取得し直す
+    watch(userId, (newId, oldId) => {
+      if (newId && newId !== oldId) {
+        getProfile();
+      }
     });
 
     //画像選択時、すぐに見た目へ反映する（保存前のプレビュー）。
