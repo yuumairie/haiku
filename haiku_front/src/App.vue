@@ -86,7 +86,16 @@ export default defineComponent({
 }
 .header-image {
   width: 100%;
-  height: 40px;
+  /* #navはbox-sizing: border-box(グローバルreset)のため、
+     height: 40pxにはborder-bottom: 2pxも含まれ、実際にロゴ画像を
+     置ける内側の高さは38pxしかない。ここをheight: 40pxのままにすると
+     画像が2pxだけ#navの下端からはみ出し、画像自体の下端の色が
+     背景のfloralwhiteに近いクリーム系であるため、その2px分だけ
+     border-bottomの黒い線をロゴの真下だけ覆い隠してしまっていた
+     (アイコン文字部分は画像ほど高さがなくはみ出さないため線が
+     見えており、ロゴの下だけ線が途切れて見える原因だった)。
+     #navの内側の高さに合わせて38pxにし、はみ出さないようにする。 */
+  height: 38px;
   object-fit: cover;
   object-position: center;
   display: block;
