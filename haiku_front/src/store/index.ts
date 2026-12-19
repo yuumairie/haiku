@@ -197,7 +197,7 @@ const mutations: MutationTree<State> & Mutations = {
 type AugmentedActionContext = {
   commit<k extends keyof Mutations>(
     key: k,
-    payload: Parameters<Mutations[k]>[1],
+    payload: Parameters<Mutations[k]>[1]
   ): ReturnType<Mutations[k]>;
 } & Omit<ActionContext<State, State>, 'commit'>;
 
@@ -207,7 +207,7 @@ export interface Actions {
     payload: {
       email: string;
       password: string;
-    },
+    }
   ): Promise<string>;
 
   // 保存済み(またはセット済み)のjwtを前提に、ユーザID・フォロー一覧を
@@ -330,17 +330,17 @@ export type Store = Omit<VuexStore<State>, 'commit' | 'getters' | 'dispatch'> & 
   commit<k extends keyof Mutations, P extends Parameters<Mutations[k]>[1]>(
     key: k,
     payload: P,
-    options?: CommitOptions,
+    options?: CommitOptions
   ): ReturnType<Mutations[k]>;
 } & {
   getters: {
     [K in keyof Getters]: ReturnType<Getters[K]>;
   };
 } & {
-  dipatch<K extends keyof Actions>(
+  dispatch<K extends keyof Actions>(
     key: K,
     payload: Parameters<Actions[K]>[1],
-    options?: DispatchOptions,
+    options?: DispatchOptions
   ): ReturnType<Actions[K]>;
 };
 
